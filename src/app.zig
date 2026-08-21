@@ -12,6 +12,7 @@ const event = @import("event/event.zig");
 const removed = @import("removed/removed.zig");
 const app_events = @import("app_events.zig");
 const Tick = @import("types.zig").Tick;
+const TimerDelta = @import("scheduler/timers.zig").Delta;
 const Bundle = @import("bundle/bundle.zig").Bundle;
 const dense_storage = @import("storage/dense_storage.zig");
 
@@ -32,6 +33,7 @@ pub fn AppContext(comptime options: AppContextOptions) type {
         pub const Events = options.Events;
         pub const Bundles = options.Bundles;
         pub const DenseStorageConfig = options.DenseStorageConfig;
+        pub const Delta = TimerDelta;
         const ResourceStore = resource.TypeStore(.{
             .TypeHasher = Resources,
         });

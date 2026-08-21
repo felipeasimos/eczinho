@@ -4,6 +4,7 @@ const EventStoreFactory = @import("../event/event_store.zig").EventStore;
 const RemovedLogFactory = @import("../removed/removed_log.zig").RemovedComponentsLog;
 const SystemData = @import("../system/system_data.zig").SystemData;
 const StageLabel = @import("stage_label.zig").StageLabel;
+const StageTimer = @import("timers.zig").StageTimer;
 const Constraint = @import("../constraint/constraint.zig").Constraint;
 const dag = @import("dag.zig");
 const system = @import("../system/system.zig");
@@ -11,6 +12,7 @@ const system = @import("../system/system.zig");
 pub const SchedulerOptions = struct {
     Context: type,
     Systems: []const type,
+    /// associated with system in the same index
     Labels: []const StageLabel,
     Constraints: []const Constraint,
 };
@@ -85,6 +87,8 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
         event_store: *EventStore,
         system_data: [Systems.len]SystemData,
         io: std.Io,
+        stage_timers: std.EnumArray(StageLabel, std.Io.Timestamp) = .initFill(.zero),
+        step_interval: std.Io.Duration = Constraint.getGlobalFixedStepInterval(Constraints),
 
         pub fn init(reg: *World, resource_store: *TypeStore, event_store: *EventStore, io: std.Io) !@This() {
             var new: @This() = .{
@@ -131,7 +135,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
         }
         fn Runnable(comptime S: type) type {
             return struct {
-                pub fn run(scheduler: *Sched) std.Io.Cancelable!void {
+                pub fn run(scheduler: *Sched, stage_timer: StageTimer) std.Io.Cancelable!void {
                     const system_data_ptr = scheduler.getSystemData(S);
                     S.call(.{
                         .world = scheduler.world,
@@ -141,6 +145,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                         .io = scheduler.io,
                         .allocator = scheduler.world.allocator,
                         .system_data = system_data_ptr,
+                        .stage_timer = stage_timer,
                     }) catch {
                         return error.Canceled;
                     };
@@ -148,47 +153,73 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                 }
             };
         }
-        fn runSystemsInParallel(self: *@This(), comptime systems: []const type) !void {
+        fn runSystemsInParallel(self: *@This(), comptime systems: []const type, stage_timer: StageTimer) !void {
             var group = std.Io.Group.init;
             // launch concurrent systems
             inline for (systems) |sys| {
                 if (comptime !Constraint.getSystemUseMainThread(Constraints, sys)) {
-                    try group.concurrent(self.io, Runnable(sys).run, .{self});
+                    try group.concurrent(self.io, Runnable(sys).run, .{ self, stage_timer });
                 }
             }
             // run systems that need to run in the main thread
             inline for (systems) |sys| {
                 if (comptime Constraint.getSystemUseMainThread(Constraints, sys)) {
-                    try Runnable(sys).run(self);
+                    try Runnable(sys).run(self, stage_timer);
                 }
             }
             try group.await(self.io);
         }
-        fn runSystem(self: *@This(), comptime sys: type) !void {
-            return Runnable(sys).run(self);
+        fn runSystem(self: *@This(), comptime sys: type, stage_timer: StageTimer) !void {
+            return Runnable(sys).run(self, stage_timer);
         }
-        fn runStageSequential(self: *@This(), comptime label: StageLabel) !void {
+        fn runStageSequential(self: *@This(), comptime label: StageLabel, stage_timer: StageTimer) !void {
             inline for (comptime StageSystems.get(label)) |sys| {
-                try self.runSystem(sys);
+                try self.runSystem(sys, stage_timer);
             }
         }
-        fn runStageDAG(self: *@This(), comptime LabelDAG: type) !void {
+        fn runStageDAG(self: *@This(), comptime LabelDAG: type, stage_timer: StageTimer) !void {
             inline for (comptime LabelDAG.ParallelGroups) |ParallelGroup| {
-                try self.runSystemsInParallel(ParallelGroup.Systems);
+                try self.runSystemsInParallel(ParallelGroup.Systems, stage_timer);
             }
         }
-        fn runStage(self: *@This(), comptime label: StageLabel) !void {
+        fn runStageSystems(self: *@This(), comptime label: StageLabel, stage_timer: StageTimer) !void {
             if (comptime StageDAGs.get(label)) |LabelDAG| {
-                try self.runStageDAG(LabelDAG);
+                try self.runStageDAG(LabelDAG, stage_timer);
             } else {
                 // if stage num_threads == 1, just run on the main thread
                 // running just on the main threaded allows stuff like raylib/opengl
                 // to work easily (useful for .Render stage)
-                try self.runStageSequential(label);
+                try self.runStageSequential(label, stage_timer);
+            }
+        }
+
+        /// run FixedUpdate until we catch up with the delta from the last frame
+        fn runFixedUpdate(self: *@This(), stage_timer: StageTimer) !void {
+            while (stage_timer.check()) {
+                try self.runStageSystems(.FixedUpdate, stage_timer);
+                stage_timer.stepUpdate(self.step_interval);
+            }
+        }
+
+        fn runStage(self: *@This(), comptime label: StageLabel) !void {
+            const stage_timer = StageTimer.init(self.io, self.stage_timers.getPtr(label));
+            if (comptime label == .FixedUpdate) {
+                try self.runFixedUpdate(stage_timer);
+            } else {
+                try self.runStageSystems(label, stage_timer);
+            }
+        }
+
+        fn resetTimers(self: *@This()) void {
+            // use subDuration to give at least one step for FixedUpdate
+            const now = std.Io.Clock.awake.now(self.io).subDuration(self.step_interval);
+            inline for (comptime std.enums.values(StageLabel)[1..]) |label| {
+                self.stage_timers.getPtr(label).* = now;
             }
         }
 
         pub fn run(self: *@This()) !void {
+            self.resetTimers();
             try self.syncBarrier();
             inline for (comptime std.enums.values(StageLabel)[1..]) |label| {
                 try self.runStage(label);

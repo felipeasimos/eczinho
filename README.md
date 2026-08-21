@@ -3,16 +3,16 @@
 Eczinho is a little hybrid ECS built in pure Zig with a bevy-flavored API.
 
 * Features:
-   * bundling without runtime overhead, thanks to zig's comptime
-   * closed-universe component set, without getting in the way of creating and using bundles
-   * optional metadata tracking (Added/Changed/Remove) for queries. Only pay for what you use!
-   * multiple storage options: sparse sets, tables and chunks!
+    * minimal runtime overhead, thanks to zig's comptime
+    * closed-universe component set, without getting in the way of creating and using bundles
+    * optional metadata tracking (Added/Changed/Remove) for queries. Only pay for what you use!
+    * multiple storage options: sparse sets, tables and chunks!
 
 
 ## Running examples
 
 ```zig
-# pong example using raylib, W and S to move paddle. ESC to exit
+// pong example using raylib, W and S to move paddle. ESC to exit
 zig build --build-file examples/pong/build.zig
 ```
 
@@ -44,12 +44,12 @@ zig build --build-file examples/pong/build.zig
 
 - [x] parse system dependencies
 - [x] partial apply deferred
+- [x] system explicit ordering
+- [x] delta time
 - [ ] conditional systems
    * only run if query is not empty
 - [ ] optional world logging
-- [x] system explicit ordering
 - [ ] bulk operations
-- [ ] time and delta time (bundle)
 - [ ] storage options
    * chunk size (16KB)
       * metadata is kept separately
