@@ -79,7 +79,7 @@ pub const Constraint = union(enum) {
                 else => {},
             }
         }
-        return std.Io.Duration.fromNanoseconds(1666666); // 30 FPS
+        return std.Io.Duration.fromNanoseconds(33_333_333); // 30 FPS
     }
     pub fn getStageNumThreads(comptime constraints: []const @This(), comptime stage: StageLabel) usize {
         inline for (constraints) |constraint| {

@@ -23,9 +23,9 @@ const SCREEN_HEIGHT = 400;
 const PADDLE_WIDTH = 50;
 const PADDLE_HEIGHT = 200;
 const BALL_SIDE = 10;
-const BALL_MAX_SPEED = 30;
-const BALL_MIN_SPEED = 20;
-const PADDLE_SPEED = 14;
+const BALL_MAX_SPEED = 15;
+const BALL_MIN_SPEED = 10;
+const PADDLE_SPEED = 7;
 
 // components
 const Position = ecs.CoreBundles.transform.Position;
@@ -329,15 +329,25 @@ fn renderRectangles(q: Query(.{ .q = &.{ Position, Rect, Visible } })) void {
     }
 }
 
+fn renderFPS(delta: Delta) !void {
+    const font_size: usize = 30;
+    var buf: [1024]u8 = undefined;
+    const str = try std.fmt.bufPrintZ(&buf, "FPS (rl): {}, FPS (delta): {}", .{ rl.getFPS(), 1.0 / delta.delta(f32) });
+    const screen_width: i32 = rl.getScreenWidth();
+    const text_width = rl.measureText(str, font_size);
+    rl.drawText(str, @divFloor(screen_width, 2) - @divFloor(text_width, 2), 0, font_size, rl.Color.white);
+}
+
 fn renderScore(score: Resource(Score)) !void {
     const enemy_score = score.enemy;
     const player_score = score.player;
+    const font_size: usize = 100;
     var buf: [1024]u8 = undefined;
     const str = try std.fmt.bufPrintZ(&buf, "{} | {}", .{ enemy_score, player_score });
     const screen_width: i32 = rl.getScreenWidth();
     const screen_height: i32 = rl.getScreenHeight();
-    const text_width = rl.measureText(str, 100);
-    rl.drawText(str, @divFloor(screen_width, 2) - @divFloor(text_width, 2), @divFloor(screen_height, 2), 100, rl.Color.white);
+    const text_width = rl.measureText(str, font_size);
+    rl.drawText(str, @divFloor(screen_width, 2) - @divFloor(text_width, 2), @divFloor(screen_height, 2), font_size, rl.Color.white);
 }
 
 const ConstraintBuilder = Context.ConstraintBuilder;
@@ -366,18 +376,19 @@ pub fn main(init: std.process.Init) !void {
         .addSystem(.Startup, createPlayerPaddle)
         .addSystem(.Startup, createEnemyPaddle)
         .addSystem(.Startup, createBall)
+        .addSystem(.FixedUpdate, respawnBall)
+        .addSystem(.FixedUpdate, reactGoalCollision)
+        .addSystem(.FixedUpdate, checkGoalCollision)
         .addSystem(.FixedUpdate, updateEnemySpeed)
         .addSystem(.FixedUpdate, updatePositions)
         .addSystem(.FixedUpdate, checkPaddleBallCollision)
-        .addSystem(.FixedUpdate, checkGoalCollision)
         .addSystem(.FixedUpdate, checkTopBottomCollision)
+        .addSystem(.FixedUpdate, repositionBall)
         .addSystem(.Update, handleInputs)
-        .addSystem(.Update, respawnBall)
-        .addSystem(.Update, reactGoalCollision)
-        .addSystem(.Update, repositionBall)
         .addSystem(.Update, flickerOffPaddles)
         .addSystem(.Update, flickerOnPaddles)
         .addSystem(.Render, startRender)
+        .addSystem(.Render, renderFPS)
         .addSystem(.Render, renderRectangles)
         .addSystem(.Render, renderScore)
         .addSystem(.Render, endRender)
@@ -385,9 +396,11 @@ pub fn main(init: std.process.Init) !void {
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, startRender))
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, renderRectangles))
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, renderScore))
+        .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, renderFPS))
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, endRender))
         .addConstraint(ConstraintBuilder.after(.Update, flickerOffPaddles, flickerOnPaddles))
-        .addConstraint(ConstraintBuilder.globalFixedStepInterval(std.Io.Duration.fromMilliseconds(8)))
+        .addConstraint(ConstraintBuilder.globalFixedStepInterval(std.Io.Duration.fromNanoseconds(33_333_333))) // 30 FPS
+        // .addConstraint(ConstraintBuilder.globalFixedStepInterval(std.Io.Duration.fromNanoseconds(16_666_666))) // 60 FPS
         .build(allocator, io);
     defer app.deinit();
     var prng = std.Random.DefaultPrng.init(blk: {

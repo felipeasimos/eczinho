@@ -3,27 +3,27 @@ const std = @import("std");
 /// internal timer, used to update stage timestamp
 pub const StageTimer = struct {
     now: std.Io.Timestamp,
-    timer: *std.Io.Timestamp,
-    pub fn init(io: std.Io, timer: *std.Io.Timestamp) @This() {
+    previous: *std.Io.Timestamp,
+    pub fn init(io: std.Io, current: *std.Io.Timestamp) @This() {
         return .{
             .now = std.Io.Clock.awake.now(io),
-            .timer = timer,
+            .previous = current,
         };
     }
     /// check if this timer is up to date with the latest time
     pub fn check(self: *const @This()) bool {
-        return self.now.toMilliseconds() > self.timer.toMilliseconds();
+        return self.now.toMilliseconds() > self.previous.toMilliseconds();
     }
     /// update timer to now
     pub fn update(self: *const @This()) void {
-        self.timer.* = self.now;
+        self.previous.* = self.now;
     }
     /// step update timer
     pub fn stepUpdate(self: *const @This(), step: std.Io.Duration) void {
-        self.timer.* = self.timer.addDuration(step);
+        self.previous.* = self.previous.addDuration(step);
     }
     pub fn delta(self: *const @This()) Delta {
-        const duration = self.timer.durationTo(self.now);
+        const duration = self.previous.durationTo(self.now);
         return Delta.init(duration);
     }
 };

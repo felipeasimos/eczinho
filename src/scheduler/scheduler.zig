@@ -67,6 +67,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
         pub const Labels = options.Labels;
         pub const StageSystems = initSchedulerStages(Systems, Labels);
         pub const StageDAGs = initSchedulerDAGs(StageSystems, Components, Resources, Events, Constraints);
+        pub const StepInterval: std.Io.Duration = Constraint.getGlobalFixedStepInterval(Constraints);
 
         pub const World = options.Context.GetWorldType();
         pub const TypeStore = TypeStoreFactory(.{
@@ -88,7 +89,6 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
         system_data: [Systems.len]SystemData,
         io: std.Io,
         stage_timers: std.EnumArray(StageLabel, std.Io.Timestamp) = .initFill(.zero),
-        step_interval: std.Io.Duration = Constraint.getGlobalFixedStepInterval(Constraints),
 
         pub fn init(reg: *World, resource_store: *TypeStore, event_store: *EventStore, io: std.Io) !@This() {
             var new: @This() = .{
@@ -98,6 +98,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                 // SAFETY: immediatly populated in the following lines
                 .system_data = undefined,
                 .io = io,
+                .stage_timers = .initFill(std.Io.Clock.awake.now(io).subDuration(StepInterval)),
             };
             inline for (Systems, 0..) |System, i| {
                 new.system_data[i] = try System.initData(reg.allocator);
@@ -191,35 +192,30 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                 // to work easily (useful for .Render stage)
                 try self.runStageSequential(label, stage_timer);
             }
+            stage_timer.update();
         }
 
         /// run FixedUpdate until we catch up with the delta from the last frame
         fn runFixedUpdate(self: *@This(), stage_timer: StageTimer) !void {
             while (stage_timer.check()) {
                 try self.runStageSystems(.FixedUpdate, stage_timer);
-                stage_timer.stepUpdate(self.step_interval);
+                stage_timer.stepUpdate(StepInterval);
             }
         }
 
         fn runStage(self: *@This(), comptime label: StageLabel) !void {
+            // create stage timer, with current time
             const stage_timer = StageTimer.init(self.io, self.stage_timers.getPtr(label));
             if (comptime label == .FixedUpdate) {
+                // will update by steps
                 try self.runFixedUpdate(stage_timer);
             } else {
+                // will update to creation time of the timer
                 try self.runStageSystems(label, stage_timer);
             }
         }
 
-        fn resetTimers(self: *@This()) void {
-            // use subDuration to give at least one step for FixedUpdate
-            const now = std.Io.Clock.awake.now(self.io).subDuration(self.step_interval);
-            inline for (comptime std.enums.values(StageLabel)[1..]) |label| {
-                self.stage_timers.getPtr(label).* = now;
-            }
-        }
-
         pub fn run(self: *@This()) !void {
-            self.resetTimers();
             try self.syncBarrier();
             inline for (comptime std.enums.values(StageLabel)[1..]) |label| {
                 try self.runStage(label);
