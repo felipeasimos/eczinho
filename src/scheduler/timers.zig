@@ -41,7 +41,7 @@ pub const Delta = struct {
         if (comptime @typeInfo(T) != .float) {
             @compileError("delta can only be returned as a float");
         }
-        const nano: T = @floatFromInt(self.duration.toNanoseconds());
-        return nano / std.time.ns_per_s;
+        const milli: T = @floatFromInt(self.duration.toNanoseconds());
+        return milli / std.time.ns_per_s;
     }
 };

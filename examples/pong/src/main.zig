@@ -23,9 +23,12 @@ const SCREEN_HEIGHT = 400;
 const PADDLE_WIDTH = 50;
 const PADDLE_HEIGHT = 200;
 const BALL_SIDE = 10;
-const BALL_MAX_SPEED = 300;
-const BALL_MIN_SPEED = 200;
-const PADDLE_SPEED = 120;
+// const BALL_MAX_SPEED = 300;
+// const BALL_MIN_SPEED = 200;
+// const PADDLE_SPEED = 120;
+const BALL_MAX_SPEED = 0.12;
+const BALL_MIN_SPEED = 0.08;
+const PADDLE_SPEED = 0.04;
 
 // components
 const Position = ecs.CoreBundles.transform.Position;
@@ -78,13 +81,16 @@ const Entity = Context.Entity;
 const Removed = Context.Removed;
 const Delta = Context.Delta;
 
-fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } }), delta: Delta) void {
+// fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } }), delta: Delta) void {
+fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } })) void {
     var iter = q.iter();
-    const dt: f32 = delta.delta(f32);
+    // const dt: f32 = delta.delta(f32);
     while (iter.next()) |tuple| {
         const pos_ptr, const vel = tuple;
-        pos_ptr.get().x += vel.x * dt;
-        pos_ptr.get().y += vel.y * dt;
+        // pos_ptr.get().x += vel.x * dt;
+        // pos_ptr.get().y += vel.y * dt;
+        pos_ptr.get().x += vel.x;
+        pos_ptr.get().y += vel.y;
     }
 }
 
@@ -348,7 +354,13 @@ fn renderScore(score: Resource(Score)) !void {
     const screen_width: i32 = rl.getScreenWidth();
     const screen_height: i32 = rl.getScreenHeight();
     const text_width = rl.measureText(str, font_size);
-    rl.drawText(str, @divFloor(screen_width, 2) - @divFloor(text_width, 2), @divFloor(screen_height, 2), font_size, rl.Color.white);
+    rl.drawText(
+        str,
+        @divFloor(screen_width, 2) - @divFloor(text_width, 2),
+        @divFloor(screen_height, 2),
+        font_size,
+        rl.Color.white,
+    );
 }
 
 const ConstraintBuilder = Context.ConstraintBuilder;

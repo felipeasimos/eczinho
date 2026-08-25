@@ -16,12 +16,15 @@ Eczinho is a little hybrid ECS built in pure Zig with a bevy-flavored API.
 zig build --build-file examples/pong/build.zig
 ```
 
-## Implementation goals and bevy comparison
+## Implementation goals/details
 
 - [x] closed-universe component design
    * all components are known at comptime for the final app
 - [x] bundling!
    * Even though the component universe is closed, bundling is possible by merging bundle's universes and defining them through functions for dependency injection of the final app context
+- [x] all events are simulation events
+   * they live until one FixedUpdate step is executed
+   * live by one frame if no FixedUpdate system exists
 - [ ] optional per-archetype dense storage strategy (Chunking or Table) (bevy currently doesn't have!)
    * will use runtime interfaces for dense storage structs (another level of indirection)
    * define specific dense signatures that should use an specific strategy

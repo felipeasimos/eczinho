@@ -104,8 +104,8 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
             inline for (Systems, 0..) |System, i| {
                 new.system_data[i] = try System.initData(reg.allocator);
             }
-            try new.runStage(.Startup);
-            try new.syncBarrier();
+            _ = try new.runStage(.Startup);
+            try new.syncBarrier(true);
             return new;
         }
 
@@ -129,9 +129,11 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
             return &self.system_data[getSystemIndex(System)];
         }
 
-        fn syncBarrier(self: *@This()) !void {
+        fn syncBarrier(self: *@This(), swap_buffers: bool) !void {
             // swap event buffers
-            self.event_store.swap();
+            if (swap_buffers) {
+                self.event_store.swap();
+            }
             // sync deferred changes
             try self.world.sync();
         }
@@ -184,7 +186,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                 try self.runSystemsInParallel(ParallelGroup.Systems, delta);
             }
         }
-        fn runStageSystems(self: *@This(), comptime label: StageLabel, delta: Delta) !void {
+        fn runStageSystems(self: *@This(), comptime label: StageLabel, delta: Delta) !FrameExecutionInfo {
             if (comptime StageDAGs.get(label)) |LabelDAG| {
                 try self.runStageDAG(LabelDAG, delta);
             } else {
@@ -193,33 +195,52 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                 // to work easily (useful for .Render stage)
                 try self.runStageSequential(label, delta);
             }
+            return .{};
         }
+
+        pub const FrameExecutionInfo = struct {
+            fixed_update_step_executed: bool = false,
+
+            pub fn merge(self: *@This(), other: @This()) void {
+                self.fixed_update_step_executed = self.fixed_update_step_executed or other.fixed_update_step_executed;
+            }
+        };
 
         /// run FixedUpdate until we catch up with the delta from the last frame
-        fn runFixedUpdate(self: *@This(), stage_timer: StageTimer) !void {
+        fn runFixedUpdate(self: *@This(), stage_timer: StageTimer) !FrameExecutionInfo {
+            var frame_exe_info: FrameExecutionInfo = .{};
             while (stage_timer.check(StepInterval)) {
-                try self.runStageSystems(.FixedUpdate, Delta.init(StepInterval));
+                const res = try self.runStageSystems(.FixedUpdate, Delta.init(StepInterval));
+                frame_exe_info.merge(res);
                 stage_timer.stepUpdate(StepInterval);
+                frame_exe_info.fixed_update_step_executed = true;
             }
+            return frame_exe_info;
         }
 
-        fn runStage(self: *@This(), comptime label: StageLabel) !void {
+        fn runStage(self: *@This(), comptime label: StageLabel) !FrameExecutionInfo {
             // create stage timer, with current time
             const stage_timer = StageTimer.init(self.io, self.stage_timers.getPtr(label));
             if (comptime label == .FixedUpdate) {
                 // will update by steps
-                try self.runFixedUpdate(stage_timer);
+                return self.runFixedUpdate(stage_timer);
             } else {
                 // will update to creation time of the timer
-                try self.runStageSystems(label, stage_timer.delta());
-                stage_timer.update();
+                defer stage_timer.update();
+                return self.runStageSystems(label, stage_timer.delta());
             }
         }
 
         pub fn run(self: *@This()) !void {
-            try self.syncBarrier();
+            var frame_exe_info: FrameExecutionInfo = .{};
             inline for (comptime std.enums.values(StageLabel)[1..]) |label| {
-                try self.runStage(label);
+                const res = try self.runStage(label);
+                if (comptime StageSystems.get(.FixedUpdate).len > 0) {
+                    frame_exe_info.merge(res);
+                }
+            }
+            if (frame_exe_info.fixed_update_step_executed) {
+                try self.syncBarrier(true);
             }
         }
     };
