@@ -23,9 +23,9 @@ const SCREEN_HEIGHT = 400;
 const PADDLE_WIDTH = 50;
 const PADDLE_HEIGHT = 200;
 const BALL_SIDE = 10;
-const BALL_MAX_SPEED = 15;
-const BALL_MIN_SPEED = 10;
-const PADDLE_SPEED = 7;
+const BALL_MAX_SPEED = 300;
+const BALL_MIN_SPEED = 200;
+const PADDLE_SPEED = 120;
 
 // components
 const Position = ecs.CoreBundles.transform.Position;
@@ -80,10 +80,11 @@ const Delta = Context.Delta;
 
 fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } }), delta: Delta) void {
     var iter = q.iter();
+    const dt: f32 = delta.delta(f32);
     while (iter.next()) |tuple| {
         const pos_ptr, const vel = tuple;
-        pos_ptr.get().x += vel.x * delta.delta(f32);
-        pos_ptr.get().y += vel.y * delta.delta(f32);
+        pos_ptr.get().x += vel.x * dt;
+        pos_ptr.get().y += vel.y * dt;
     }
 }
 
@@ -370,23 +371,23 @@ pub fn main(init: std.process.Init) !void {
     rl.initWindow(SCREEN_WIDTH, SCREEN_HEIGHT, std.fmt.comptimePrint("Pong with eczinho - {s}", .{options.git_commit_hash}));
     defer rl.closeWindow();
     // let's control FPS manually
-    rl.setTargetFPS(999999999);
+    rl.setTargetFPS(0);
 
     var app = try ecs.AppBuilder.init(Context)
         .addSystem(.Startup, createPlayerPaddle)
         .addSystem(.Startup, createEnemyPaddle)
         .addSystem(.Startup, createBall)
         .addSystem(.FixedUpdate, respawnBall)
-        .addSystem(.FixedUpdate, reactGoalCollision)
-        .addSystem(.FixedUpdate, checkGoalCollision)
-        .addSystem(.FixedUpdate, updateEnemySpeed)
-        .addSystem(.FixedUpdate, updatePositions)
-        .addSystem(.FixedUpdate, checkPaddleBallCollision)
-        .addSystem(.FixedUpdate, checkTopBottomCollision)
         .addSystem(.FixedUpdate, repositionBall)
+        .addSystem(.FixedUpdate, checkTopBottomCollision)
+        .addSystem(.FixedUpdate, checkPaddleBallCollision)
+        .addSystem(.FixedUpdate, checkGoalCollision)
         .addSystem(.Update, handleInputs)
-        .addSystem(.Update, flickerOffPaddles)
         .addSystem(.Update, flickerOnPaddles)
+        .addSystem(.Update, flickerOffPaddles)
+        .addSystem(.Update, reactGoalCollision)
+        .addSystem(.Update, updateEnemySpeed)
+        .addSystem(.Update, updatePositions)
         .addSystem(.Render, startRender)
         .addSystem(.Render, renderFPS)
         .addSystem(.Render, renderRectangles)

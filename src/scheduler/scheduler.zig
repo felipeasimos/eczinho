@@ -5,6 +5,7 @@ const RemovedLogFactory = @import("../removed/removed_log.zig").RemovedComponent
 const SystemData = @import("../system/system_data.zig").SystemData;
 const StageLabel = @import("stage_label.zig").StageLabel;
 const StageTimer = @import("timers.zig").StageTimer;
+const Delta = @import("timers.zig").Delta;
 const Constraint = @import("../constraint/constraint.zig").Constraint;
 const dag = @import("dag.zig");
 const system = @import("../system/system.zig");
@@ -98,7 +99,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                 // SAFETY: immediatly populated in the following lines
                 .system_data = undefined,
                 .io = io,
-                .stage_timers = .initFill(std.Io.Clock.awake.now(io).subDuration(StepInterval)),
+                .stage_timers = .initFill(std.Io.Clock.real.now(io).subDuration(StepInterval)),
             };
             inline for (Systems, 0..) |System, i| {
                 new.system_data[i] = try System.initData(reg.allocator);
@@ -136,7 +137,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
         }
         fn Runnable(comptime S: type) type {
             return struct {
-                pub fn run(scheduler: *Sched, stage_timer: StageTimer) std.Io.Cancelable!void {
+                pub fn run(scheduler: *Sched, delta: Delta) std.Io.Cancelable!void {
                     const system_data_ptr = scheduler.getSystemData(S);
                     S.call(.{
                         .world = scheduler.world,
@@ -146,7 +147,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                         .io = scheduler.io,
                         .allocator = scheduler.world.allocator,
                         .system_data = system_data_ptr,
-                        .stage_timer = stage_timer,
+                        .delta = delta,
                     }) catch {
                         return error.Canceled;
                     };
@@ -154,51 +155,50 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                 }
             };
         }
-        fn runSystemsInParallel(self: *@This(), comptime systems: []const type, stage_timer: StageTimer) !void {
+        fn runSystemsInParallel(self: *@This(), comptime systems: []const type, delta: Delta) !void {
             var group = std.Io.Group.init;
             // launch concurrent systems
             inline for (systems) |sys| {
                 if (comptime !Constraint.getSystemUseMainThread(Constraints, sys)) {
-                    try group.concurrent(self.io, Runnable(sys).run, .{ self, stage_timer });
+                    try group.concurrent(self.io, Runnable(sys).run, .{ self, delta });
                 }
             }
             // run systems that need to run in the main thread
             inline for (systems) |sys| {
                 if (comptime Constraint.getSystemUseMainThread(Constraints, sys)) {
-                    try Runnable(sys).run(self, stage_timer);
+                    try Runnable(sys).run(self, delta);
                 }
             }
             try group.await(self.io);
         }
-        fn runSystem(self: *@This(), comptime sys: type, stage_timer: StageTimer) !void {
-            return Runnable(sys).run(self, stage_timer);
+        fn runSystem(self: *@This(), comptime sys: type, delta: Delta) !void {
+            return Runnable(sys).run(self, delta);
         }
-        fn runStageSequential(self: *@This(), comptime label: StageLabel, stage_timer: StageTimer) !void {
+        fn runStageSequential(self: *@This(), comptime label: StageLabel, delta: Delta) !void {
             inline for (comptime StageSystems.get(label)) |sys| {
-                try self.runSystem(sys, stage_timer);
+                try self.runSystem(sys, delta);
             }
         }
-        fn runStageDAG(self: *@This(), comptime LabelDAG: type, stage_timer: StageTimer) !void {
+        fn runStageDAG(self: *@This(), comptime LabelDAG: type, delta: Delta) !void {
             inline for (comptime LabelDAG.ParallelGroups) |ParallelGroup| {
-                try self.runSystemsInParallel(ParallelGroup.Systems, stage_timer);
+                try self.runSystemsInParallel(ParallelGroup.Systems, delta);
             }
         }
-        fn runStageSystems(self: *@This(), comptime label: StageLabel, stage_timer: StageTimer) !void {
+        fn runStageSystems(self: *@This(), comptime label: StageLabel, delta: Delta) !void {
             if (comptime StageDAGs.get(label)) |LabelDAG| {
-                try self.runStageDAG(LabelDAG, stage_timer);
+                try self.runStageDAG(LabelDAG, delta);
             } else {
                 // if stage num_threads == 1, just run on the main thread
                 // running just on the main threaded allows stuff like raylib/opengl
                 // to work easily (useful for .Render stage)
-                try self.runStageSequential(label, stage_timer);
+                try self.runStageSequential(label, delta);
             }
-            stage_timer.update();
         }
 
         /// run FixedUpdate until we catch up with the delta from the last frame
         fn runFixedUpdate(self: *@This(), stage_timer: StageTimer) !void {
-            while (stage_timer.check()) {
-                try self.runStageSystems(.FixedUpdate, stage_timer);
+            while (stage_timer.check(StepInterval)) {
+                try self.runStageSystems(.FixedUpdate, Delta.init(StepInterval));
                 stage_timer.stepUpdate(StepInterval);
             }
         }
@@ -211,7 +211,8 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                 try self.runFixedUpdate(stage_timer);
             } else {
                 // will update to creation time of the timer
-                try self.runStageSystems(label, stage_timer);
+                try self.runStageSystems(label, stage_timer.delta());
+                stage_timer.update();
             }
         }
 

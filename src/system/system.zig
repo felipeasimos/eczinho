@@ -10,7 +10,6 @@ const commands = @import("../commands/commands.zig");
 const SystemData = @import("./system_data.zig").SystemData;
 const ParameterData = @import("parameter_data.zig").ParameterData;
 const StageLabel = @import("../scheduler/stage_label.zig").StageLabel;
-const StageTimer = @import("../scheduler/timers.zig").StageTimer;
 const Delta = @import("../scheduler/timers.zig").Delta;
 
 pub fn isSystem(comptime T: type) bool {
@@ -139,7 +138,7 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
             removed_logs: *RemovedLog,
             allocator: std.mem.Allocator,
             io: std.Io,
-            stage_timer: StageTimer,
+            delta: Delta,
         };
         inline fn initArg(comptime ArgType: type, deps: ArgDependencies) !ArgType {
             const InitFunc = @TypeOf(ArgType.init);
@@ -182,7 +181,7 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
                     types.Tick => deps.world.getTick(),
                     std.mem.Allocator => deps.world.allocator,
                     std.Io => deps.io,
-                    Delta => deps.stage_timer.delta(),
+                    Delta => deps.delta,
                     else => _else: {
                         if (comptime Resources.getTypeInfo(ArgType)) |info| {
                             const Root = info.root;

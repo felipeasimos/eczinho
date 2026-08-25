@@ -6,13 +6,13 @@ pub const StageTimer = struct {
     previous: *std.Io.Timestamp,
     pub fn init(io: std.Io, current: *std.Io.Timestamp) @This() {
         return .{
-            .now = std.Io.Clock.awake.now(io),
+            .now = std.Io.Clock.real.now(io),
             .previous = current,
         };
     }
-    /// check if this timer is up to date with the latest time
-    pub fn check(self: *const @This()) bool {
-        return self.now.toMilliseconds() > self.previous.toMilliseconds();
+    /// check if the time between the previous step and now is enough to fit a new step
+    pub fn check(self: *const @This(), comptime StepInterval: std.Io.Duration) bool {
+        return self.previous.durationTo(self.now).toNanoseconds() >= StepInterval.toNanoseconds();
     }
     /// update timer to now
     pub fn update(self: *const @This()) void {
@@ -41,7 +41,7 @@ pub const Delta = struct {
         if (comptime @typeInfo(T) != .float) {
             @compileError("delta can only be returned as a float");
         }
-        const milli: T = @floatFromInt(self.duration.toMilliseconds());
-        return milli / std.time.ms_per_s;
+        const nano: T = @floatFromInt(self.duration.toNanoseconds());
+        return nano / std.time.ns_per_s;
     }
 };
