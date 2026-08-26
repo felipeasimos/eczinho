@@ -14,11 +14,20 @@ pub const StageConstraint = union(enum) {
 
 pub const GlobalConstraint = union(enum) {
     fixed_step_interval: std.Io.Duration,
+    event_simulation_lifetime: bool,
 };
 
 pub const Constraint = union(enum) {
     pub fn Builder(comptime Context: type) type {
         return struct {
+            /// set events to only expire when at least one fixed update step has ran
+            pub fn globalEventSimulationLifetime() Constraint {
+                return .{ .global = .{
+                    .constraint = .{
+                        .event_simulation_lifetime = true,
+                    },
+                } };
+            }
             /// the step interval used for the FixedUpdate stage
             pub fn globalFixedStepInterval(duration: std.Io.Duration) Constraint {
                 return .{ .global = .{
@@ -67,13 +76,27 @@ pub const Constraint = union(enum) {
         stage: StageLabel,
         constraint: StageConstraint,
     },
-
+    pub fn getGlobalEventSimulationLifetime(comptime constraints: []const @This()) bool {
+        inline for (constraints) |constraint| {
+            switch (constraint) {
+                .global => |g| {
+                    switch (g.constraint) {
+                        .event_simulation_lifetime => |e| return e,
+                        else => {},
+                    }
+                },
+                else => {},
+            }
+        }
+        return false;
+    }
     pub fn getGlobalFixedStepInterval(comptime constraints: []const @This()) std.Io.Duration {
         inline for (constraints) |constraint| {
             switch (constraint) {
                 .global => |g| {
                     switch (g.constraint) {
                         .fixed_step_interval => |d| return d,
+                        else => {},
                     }
                 },
                 else => {},

@@ -23,12 +23,12 @@ const SCREEN_HEIGHT = 400;
 const PADDLE_WIDTH = 50;
 const PADDLE_HEIGHT = 200;
 const BALL_SIDE = 10;
-// const BALL_MAX_SPEED = 300;
-// const BALL_MIN_SPEED = 200;
-// const PADDLE_SPEED = 120;
-const BALL_MAX_SPEED = 0.12;
-const BALL_MIN_SPEED = 0.08;
-const PADDLE_SPEED = 0.04;
+const BALL_MAX_SPEED = 300;
+const BALL_MIN_SPEED = 200;
+const PADDLE_SPEED = 120;
+// const BALL_MAX_SPEED = 0.12;
+// const BALL_MIN_SPEED = 0.08;
+// const PADDLE_SPEED = 0.04;
 
 // components
 const Position = ecs.CoreBundles.transform.Position;
@@ -81,16 +81,13 @@ const Entity = Context.Entity;
 const Removed = Context.Removed;
 const Delta = Context.Delta;
 
-// fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } }), delta: Delta) void {
-fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } })) void {
+fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } }), delta: Delta) void {
     var iter = q.iter();
-    // const dt: f32 = delta.delta(f32);
+    const dt: f32 = delta.delta(f32);
     while (iter.next()) |tuple| {
         const pos_ptr, const vel = tuple;
-        // pos_ptr.get().x += vel.x * dt;
-        // pos_ptr.get().y += vel.y * dt;
-        pos_ptr.get().x += vel.x;
-        pos_ptr.get().y += vel.y;
+        pos_ptr.get().x += vel.x * dt;
+        pos_ptr.get().y += vel.y * dt;
     }
 }
 
@@ -389,17 +386,17 @@ pub fn main(init: std.process.Init) !void {
         .addSystem(.Startup, createPlayerPaddle)
         .addSystem(.Startup, createEnemyPaddle)
         .addSystem(.Startup, createBall)
-        .addSystem(.FixedUpdate, respawnBall)
         .addSystem(.FixedUpdate, repositionBall)
         .addSystem(.FixedUpdate, checkTopBottomCollision)
         .addSystem(.FixedUpdate, checkPaddleBallCollision)
         .addSystem(.FixedUpdate, checkGoalCollision)
+        .addSystem(.Update, respawnBall)
+        .addSystem(.Update, reactGoalCollision)
+        .addSystem(.FixedUpdate, updateEnemySpeed)
+        .addSystem(.FixedUpdate, updatePositions)
         .addSystem(.Update, handleInputs)
         .addSystem(.Update, flickerOnPaddles)
         .addSystem(.Update, flickerOffPaddles)
-        .addSystem(.Update, reactGoalCollision)
-        .addSystem(.Update, updateEnemySpeed)
-        .addSystem(.Update, updatePositions)
         .addSystem(.Render, startRender)
         .addSystem(.Render, renderFPS)
         .addSystem(.Render, renderRectangles)
@@ -412,8 +409,8 @@ pub fn main(init: std.process.Init) !void {
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, renderFPS))
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, endRender))
         .addConstraint(ConstraintBuilder.after(.Update, flickerOffPaddles, flickerOnPaddles))
-        .addConstraint(ConstraintBuilder.globalFixedStepInterval(std.Io.Duration.fromNanoseconds(33_333_333))) // 30 FPS
-        // .addConstraint(ConstraintBuilder.globalFixedStepInterval(std.Io.Duration.fromNanoseconds(16_666_666))) // 60 FPS
+        .addConstraint(ConstraintBuilder.globalEventSimulationLifetime())
+        .addConstraint(ConstraintBuilder.globalFixedStepInterval(std.Io.Duration.fromNanoseconds(16_666_666))) // 60 FPS
         .build(allocator, io);
     defer app.deinit();
     var prng = std.Random.DefaultPrng.init(blk: {

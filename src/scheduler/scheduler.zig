@@ -9,6 +9,7 @@ const Delta = @import("timers.zig").Delta;
 const Constraint = @import("../constraint/constraint.zig").Constraint;
 const dag = @import("dag.zig");
 const system = @import("../system/system.zig");
+const event = @import("../event/event.zig");
 
 pub const SchedulerOptions = struct {
     Context: type,
@@ -69,6 +70,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
         pub const StageSystems = initSchedulerStages(Systems, Labels);
         pub const StageDAGs = initSchedulerDAGs(StageSystems, Components, Resources, Events, Constraints);
         pub const StepInterval: std.Io.Duration = Constraint.getGlobalFixedStepInterval(Constraints);
+        pub const EventHasSimulationLifetime: bool = Constraint.getGlobalEventSimulationLifetime(Constraints);
 
         pub const World = options.Context.GetWorldType();
         pub const TypeStore = TypeStoreFactory(.{
@@ -239,9 +241,9 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
                     frame_exe_info.merge(res);
                 }
             }
-            if (frame_exe_info.fixed_update_step_executed) {
-                try self.syncBarrier(true);
-            }
+            const swap_buffers = !(comptime EventHasSimulationLifetime) or
+                frame_exe_info.fixed_update_step_executed;
+            try self.syncBarrier(swap_buffers);
         }
     };
 }

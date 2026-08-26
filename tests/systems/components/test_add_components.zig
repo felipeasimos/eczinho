@@ -34,19 +34,15 @@ test "add dense tabled components in system" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
     try std.testing.expectEqual(0, app.world.len());
-
-    // syncs last run's changes and apply new deferred changes
     try app.runOne();
+
     try std.testing.expectEqual(1, app.world.len());
 
     // uncommenting this would panic, since 'optSingle' would find more than one entity that
     // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }
 
 test "add dense tabled components in system without metadata" {
@@ -97,19 +93,15 @@ test "add dense tabled components in system without metadata" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
     try std.testing.expectEqual(0, app.world.len());
-
-    // syncs last run's changes and apply new deferred changes
     try app.runOne();
+
     try std.testing.expectEqual(1, app.world.len());
 
     // uncommenting this would panic, since 'optSingle' would find more than one entity that
     // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }
 
 test "add dense chunked components in system" {
@@ -145,19 +137,14 @@ test "add dense chunked components in system" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
     try std.testing.expectEqual(0, app.world.len());
-
-    // syncs last run's changes and apply new deferred changes
     try app.runOne();
     try std.testing.expectEqual(1, app.world.len());
 
     // uncommenting this would panic, since 'optSingle' would find more than one entity that
     // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }
 
 test "add dense chunked components in system without metadata" {
@@ -208,19 +195,14 @@ test "add dense chunked components in system without metadata" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
     try std.testing.expectEqual(0, app.world.len());
-
-    // syncs last run's changes and apply new deferred changes
     try app.runOne();
     try std.testing.expectEqual(1, app.world.len());
 
     // uncommenting this would panic, since 'optSingle' would find more than one entity that
     // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }
 
 test "add sparse components in system without metadata" {
@@ -270,19 +252,15 @@ test "add sparse components in system without metadata" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
     try std.testing.expectEqual(0, app.world.len());
-
-    // syncs last run's changes and apply new deferred changes
     try app.runOne();
+
     try std.testing.expectEqual(1, app.world.len());
 
     // uncommenting this would panic, since 'optSingle' would find more than one entity that
     // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }
 
 test "add dense chunked components in system with metadata" {
@@ -332,17 +310,13 @@ test "add dense chunked components in system with metadata" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
     try std.testing.expectEqual(0, app.world.len());
-
-    // syncs last run's changes and apply new deferred changes
     try app.runOne();
+
     try std.testing.expectEqual(1, app.world.len());
 
     // uncommenting this would panic, since 'optSingle' would find more than one entity that
     // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }
