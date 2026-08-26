@@ -9,7 +9,6 @@ const Delta = @import("timers.zig").Delta;
 const Constraint = @import("../constraint/constraint.zig").Constraint;
 const dag = @import("dag.zig");
 const system = @import("../system/system.zig");
-const event = @import("../event/event.zig");
 
 pub const SchedulerOptions = struct {
     Context: type,
