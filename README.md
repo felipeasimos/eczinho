@@ -3,25 +3,28 @@
 Eczinho is a little hybrid ECS built in pure Zig with a bevy-flavored API.
 
 * Features:
-   * bundling without runtime overhead, thanks to zig's comptime
-   * closed-universe component set, without getting in the way of creating and using bundles
-   * optional metadata tracking (Added/Changed/Remove) for queries. Only pay for what you use!
-   * multiple storage options: sparse sets, tables and chunks!
+    * minimal runtime overhead, thanks to zig's comptime
+    * closed-universe component set, without getting in the way of creating and using bundles
+    * optional metadata tracking (Added/Changed/Remove) for queries. Only pay for what you use!
+    * multiple storage options: sparse sets, tables and chunks!
 
 
 ## Running examples
 
 ```zig
-# pong example using raylib, W and S to move paddle. ESC to exit
+// pong example using raylib, W and S to move paddle. ESC to exit
 zig build --build-file examples/pong/build.zig
 ```
 
-## Implementation goals and bevy comparison
+## Implementation goals/details
 
 - [x] closed-universe component design
    * all components are known at comptime for the final app
 - [x] bundling!
    * Even though the component universe is closed, bundling is possible by merging bundle's universes and defining them through functions for dependency injection of the final app context
+- [x] all events are simulation events
+   * they live until one FixedUpdate step is executed
+   * live by one frame if no FixedUpdate system exists
 - [ ] optional per-archetype dense storage strategy (Chunking or Table) (bevy currently doesn't have!)
    * will use runtime interfaces for dense storage structs (another level of indirection)
    * define specific dense signatures that should use an specific strategy
@@ -44,12 +47,12 @@ zig build --build-file examples/pong/build.zig
 
 - [x] parse system dependencies
 - [x] partial apply deferred
+- [x] system explicit ordering
+- [x] delta time
 - [ ] conditional systems
    * only run if query is not empty
 - [ ] optional world logging
-- [x] system explicit ordering
 - [ ] bulk operations
-- [ ] time and delta time (bundle)
 - [ ] storage options
    * chunk size (16KB)
       * metadata is kept separately

@@ -42,9 +42,6 @@ test "jump dense tabled components into new archetype" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
     try std.testing.expectEqual(0, app.world.len());
 
     try std.testing.expectEqual(null, app
@@ -56,8 +53,9 @@ test "jump dense tabled components into new archetype" {
     try std.testing.expectEqual(null, app
         .world.archetype_store.archetypes.get(Context.Components.init(&.{ typeA, typeB, typeC, typeD })));
 
-    // syncs last run's changes and apply new deferred changes
     try app.runOne();
+
+    // syncs last run's changes and apply new deferred changes
     try std.testing.expectEqual(1, app.world.len());
 
     try std.testing.expectEqual(0, app
@@ -71,10 +69,8 @@ test "jump dense tabled components into new archetype" {
     try std.testing.expectEqual(1, app
         .world.archetype_store.archetypes.get(Context.Components.init(&.{ typeA, typeB, typeC, typeD })).?.len());
 
-    // uncommenting this would panic, since 'optSingle' would find more than one entity that
-    // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }
 
 test "jump dense chunked components into new archetype" {
@@ -118,11 +114,6 @@ test "jump dense chunked components into new archetype" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
-    try std.testing.expectEqual(0, app.world.len());
-
     try std.testing.expectEqual(null, app
         .world.archetype_store.archetypes.get(Context.Components.init(&.{typeA})));
     try std.testing.expectEqual(null, app
@@ -132,7 +123,7 @@ test "jump dense chunked components into new archetype" {
     try std.testing.expectEqual(null, app
         .world.archetype_store.archetypes.get(Context.Components.init(&.{ typeA, typeB, typeC, typeD })));
 
-    // syncs last run's changes and apply new deferred changes
+    try std.testing.expectEqual(0, app.world.len());
     try app.runOne();
     try std.testing.expectEqual(1, app.world.len());
 
@@ -147,10 +138,8 @@ test "jump dense chunked components into new archetype" {
     try std.testing.expectEqual(1, app
         .world.archetype_store.archetypes.get(Context.Components.init(&.{ typeA, typeB, typeC, typeD })).?.len());
 
-    // uncommenting this would panic, since 'optSingle' would find more than one entity that
-    // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }
 
 test "jump sparse components into new archetype" {
@@ -225,11 +214,6 @@ test "jump sparse components into new archetype" {
 
     try app.startup();
 
-    // running schedule once won't change anything because
-    // the syncing only happens at the beginning
-    try app.runOne();
-    try std.testing.expectEqual(0, app.world.len());
-
     try std.testing.expectEqual(null, app
         .world.archetype_store.archetypes.get(Context.Components.init(&.{typeA})));
     try std.testing.expectEqual(null, app
@@ -239,8 +223,9 @@ test "jump sparse components into new archetype" {
     try std.testing.expectEqual(null, app
         .world.archetype_store.archetypes.get(Context.Components.init(&.{ typeA, typeB, typeC, typeD })));
 
-    // syncs last run's changes and apply new deferred changes
+    try std.testing.expectEqual(0, app.world.len());
     try app.runOne();
+
     try std.testing.expectEqual(1, app.world.len());
 
     try std.testing.expectEqual(0, app
@@ -254,8 +239,6 @@ test "jump sparse components into new archetype" {
     try std.testing.expectEqual(1, app
         .world.archetype_store.archetypes.get(Context.Components.init(&.{ typeA, typeB, typeC, typeD })).?.len());
 
-    // uncommenting this would panic, since 'optSingle' would find more than one entity that
-    // matches the query
-    // try app.runOne();
-    // try std.testing.expectEqual(2, app.world.len());
+    try app.runOne();
+    try std.testing.expectEqual(2, app.world.len());
 }

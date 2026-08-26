@@ -23,9 +23,12 @@ const SCREEN_HEIGHT = 400;
 const PADDLE_WIDTH = 50;
 const PADDLE_HEIGHT = 200;
 const BALL_SIDE = 10;
-const BALL_MAX_SPEED = 15;
-const BALL_MIN_SPEED = 10;
-const PADDLE_SPEED = 7;
+const BALL_MAX_SPEED = 300;
+const BALL_MIN_SPEED = 200;
+const PADDLE_SPEED = 120;
+// const BALL_MAX_SPEED = 0.12;
+// const BALL_MIN_SPEED = 0.08;
+// const PADDLE_SPEED = 0.04;
 
 // components
 const Position = ecs.CoreBundles.transform.Position;
@@ -76,13 +79,15 @@ const Query = Context.Query;
 const Resource = Context.Resource;
 const Entity = Context.Entity;
 const Removed = Context.Removed;
+const Delta = Context.Delta;
 
-fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } })) void {
+fn updatePositions(q: Query(.{ .q = &.{ *Position, Velocity } }), delta: Delta) void {
     var iter = q.iter();
+    const dt: f32 = delta.delta(f32);
     while (iter.next()) |tuple| {
         const pos_ptr, const vel = tuple;
-        pos_ptr.get().x += vel.x;
-        pos_ptr.get().y += vel.y;
+        pos_ptr.get().x += vel.x * dt;
+        pos_ptr.get().y += vel.y * dt;
     }
 }
 
@@ -186,45 +191,35 @@ fn checkTopBottomCollision(q: Query(.{ .q = &.{ Rect, *Position, *Velocity }, .w
     }
 }
 
-fn handleControls(
-    q: Query(.{ .q = &.{ *Position, Rect }, .with = &.{Player} }),
+fn handleInputs(
+    q: Query(.{ .q = &.{ *Velocity, Position, Rect }, .with = &.{Player} }),
     writer: EventWriter(ecs.AppEvents.AppExit),
 ) void {
-    const pos_ptr, const rect = q.single();
-    const pos = pos_ptr.clone();
+    const vel_ptr, const pos, const rect = q.single();
     if (rl.isKeyDown(rl.KeyboardKey.s)) {
         if (pos.y + rect.height < @as(f32, @floatFromInt(rl.getScreenHeight()))) {
-            pos_ptr.get().y += PADDLE_SPEED;
+            vel_ptr.get().y = PADDLE_SPEED;
         }
     } else if (rl.isKeyDown(rl.KeyboardKey.w)) {
         if (pos.y > 0) {
-            pos_ptr.get().y -= PADDLE_SPEED;
+            vel_ptr.get().y = -PADDLE_SPEED;
         }
+    } else {
+        vel_ptr.get().y = 0;
     }
     if (rl.windowShouldClose()) {
         writer.write(ecs.AppEvents.AppExit{});
     }
 }
 
-fn moveEnemy(q: Query(.{ .q = &.{ *Position, Rect }, .with = &.{Enemy} })) void {
-    // const vel_ptr, const pos_ptr, const rect = q.single();
-    // const screen_height: f32 = @floatFromInt(rl.getScreenHeight());
-    // if (pos_ptr.y + rect.height > screen_height) {
-    //     vel_ptr.y *= -1;
-    //     pos_ptr.y = screen_height - rect.height;
-    // } else if (pos_ptr.y < 0) {
-    //     vel_ptr.y *= -1;
-    //     pos_ptr.y = 0;
-    // }
-    const pos_ptr, const rect = q.single();
-    if (rl.isKeyDown(rl.KeyboardKey.down)) {
-        if (pos_ptr.clone().y + rect.height < @as(f32, @floatFromInt(rl.getScreenHeight()))) {
-            pos_ptr.get().y += PADDLE_SPEED;
-        }
-    } else if (rl.isKeyDown(rl.KeyboardKey.up)) {
-        if (pos_ptr.clone().y > 0) {
-            pos_ptr.get().y -= PADDLE_SPEED;
-        }
+fn updateEnemySpeed(q: Query(.{ .q = &.{ *Velocity, Position, Rect }, .with = &.{Enemy} })) void {
+    const vel_ptr, const pos, const rect = q.single();
+    const screen_height: f32 = @floatFromInt(rl.getScreenHeight());
+    if (pos.y + rect.height > screen_height) {
+        vel_ptr.get().y = -PADDLE_SPEED;
+    }
+    if (pos.y < 0) {
+        vel_ptr.get().y = PADDLE_SPEED;
     }
 }
 
@@ -294,23 +289,26 @@ fn createPlayerPaddle(commands: Commands) void {
     _ = commands.spawn()
         .add(Position{ .x = 0, .y = 0 })
         .add(Rect{ .width = PADDLE_WIDTH, .height = PADDLE_HEIGHT })
+        .add(Velocity{ .x = 0, .y = 0 })
         .add(Visible.Visible)
         .add(Paddle{})
         .add(Player{});
 }
 
 fn createEnemyPaddle(commands: Commands) void {
+    // _ = commands.spawn()
+    //     .add(Position{ .x = @as(f32, @floatFromInt(rl.getScreenWidth())) - PADDLE_WIDTH, .y = 0 })
+    //     .add(Rect{ .width = PADDLE_WIDTH, .height = PADDLE_HEIGHT })
+    //     .add(Visible.Visible)
+    //     .add(Paddle{})
+    //     .add(Enemy{});
     _ = commands.spawn()
         .add(Position{ .x = @as(f32, @floatFromInt(rl.getScreenWidth())) - PADDLE_WIDTH, .y = 0 })
         .add(Rect{ .width = PADDLE_WIDTH, .height = PADDLE_HEIGHT })
+        .add(Velocity{ .y = PADDLE_SPEED, .x = 0 })
         .add(Visible.Visible)
         .add(Paddle{})
         .add(Enemy{});
-    // _ = commands.spawn()
-    //     .add(Enemy{})
-    //     .add(Position{ .x = @as(f32, @floatFromInt(rl.getScreenWidth())) - PADDLE_WIDTH, .y = 0 })
-    //     .add(Rect{ .width = PADDLE_WIDTH, .height = PADDLE_HEIGHT })
-    //     .add(Velocity{ .y = PADDLE_SPEED, .x = 0 });
 }
 
 fn startRender() void {
@@ -335,18 +333,35 @@ fn renderRectangles(q: Query(.{ .q = &.{ Position, Rect, Visible } })) void {
     }
 }
 
+fn renderFPS(delta: Delta) !void {
+    const font_size: usize = 30;
+    var buf: [1024]u8 = undefined;
+    const str = try std.fmt.bufPrintZ(&buf, "FPS (rl): {}, FPS (delta): {}", .{ rl.getFPS(), 1.0 / delta.delta(f32) });
+    const screen_width: i32 = rl.getScreenWidth();
+    const text_width = rl.measureText(str, font_size);
+    rl.drawText(str, @divFloor(screen_width, 2) - @divFloor(text_width, 2), 0, font_size, rl.Color.white);
+}
+
 fn renderScore(score: Resource(Score)) !void {
     const enemy_score = score.enemy;
     const player_score = score.player;
+    const font_size: usize = 100;
     var buf: [1024]u8 = undefined;
     const str = try std.fmt.bufPrintZ(&buf, "{} | {}", .{ enemy_score, player_score });
     const screen_width: i32 = rl.getScreenWidth();
     const screen_height: i32 = rl.getScreenHeight();
-    const text_width = rl.measureText(str, 100);
-    rl.drawText(str, @divFloor(screen_width, 2) - @divFloor(text_width, 2), @divFloor(screen_height, 2), 100, rl.Color.white);
+    const text_width = rl.measureText(str, font_size);
+    rl.drawText(
+        str,
+        @divFloor(screen_width, 2) - @divFloor(text_width, 2),
+        @divFloor(screen_height, 2),
+        font_size,
+        rl.Color.white,
+    );
 }
 
 const ConstraintBuilder = Context.ConstraintBuilder;
+
 pub fn main(init: std.process.Init) !void {
     // var debug_allocator = std.heap.DebugAllocator(.{ .safety = true }).init;
     // defer _ = debug_allocator.deinit();
@@ -364,24 +379,26 @@ pub fn main(init: std.process.Init) !void {
     });
     rl.initWindow(SCREEN_WIDTH, SCREEN_HEIGHT, std.fmt.comptimePrint("Pong with eczinho - {s}", .{options.git_commit_hash}));
     defer rl.closeWindow();
-    rl.setTargetFPS(60);
+    // let's control FPS manually
+    rl.setTargetFPS(0);
 
     var app = try ecs.AppBuilder.init(Context)
         .addSystem(.Startup, createPlayerPaddle)
         .addSystem(.Startup, createEnemyPaddle)
         .addSystem(.Startup, createBall)
+        .addSystem(.FixedUpdate, repositionBall)
+        .addSystem(.FixedUpdate, checkTopBottomCollision)
+        .addSystem(.FixedUpdate, checkPaddleBallCollision)
+        .addSystem(.FixedUpdate, checkGoalCollision)
         .addSystem(.Update, respawnBall)
-        .addSystem(.Update, repositionBall)
-        .addSystem(.Update, handleControls)
-        .addSystem(.Update, checkTopBottomCollision)
-        .addSystem(.Update, flickerOffPaddles)
-        .addSystem(.Update, flickerOnPaddles)
-        .addSystem(.Update, checkPaddleBallCollision)
         .addSystem(.Update, reactGoalCollision)
-        .addSystem(.Update, checkGoalCollision)
-        .addSystem(.Update, updatePositions)
-        .addSystem(.Update, moveEnemy)
+        .addSystem(.FixedUpdate, updateEnemySpeed)
+        .addSystem(.FixedUpdate, updatePositions)
+        .addSystem(.Update, handleInputs)
+        .addSystem(.Update, flickerOnPaddles)
+        .addSystem(.Update, flickerOffPaddles)
         .addSystem(.Render, startRender)
+        .addSystem(.Render, renderFPS)
         .addSystem(.Render, renderRectangles)
         .addSystem(.Render, renderScore)
         .addSystem(.Render, endRender)
@@ -389,8 +406,11 @@ pub fn main(init: std.process.Init) !void {
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, startRender))
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, renderRectangles))
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, renderScore))
+        .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, renderFPS))
         .addConstraint(ConstraintBuilder.systemUseMainThread(.Render, endRender))
         .addConstraint(ConstraintBuilder.after(.Update, flickerOffPaddles, flickerOnPaddles))
+        .addConstraint(ConstraintBuilder.globalEventSimulationLifetime())
+        .addConstraint(ConstraintBuilder.globalFixedStepInterval(std.Io.Duration.fromNanoseconds(16_666_666))) // 60 FPS
         .build(allocator, io);
     defer app.deinit();
     var prng = std.Random.DefaultPrng.init(blk: {

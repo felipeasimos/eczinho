@@ -1,3 +1,4 @@
+const std = @import("std");
 const StageLabel = @import("../scheduler/stage_label.zig").StageLabel;
 const system = @import("../system/system.zig");
 
@@ -11,9 +12,30 @@ pub const StageConstraint = union(enum) {
     max_num_threads: usize,
 };
 
+pub const GlobalConstraint = union(enum) {
+    fixed_step_interval: std.Io.Duration,
+    event_simulation_lifetime: bool,
+};
+
 pub const Constraint = union(enum) {
     pub fn Builder(comptime Context: type) type {
         return struct {
+            /// set events to only expire when at least one fixed update step has ran
+            pub fn globalEventSimulationLifetime() Constraint {
+                return .{ .global = .{
+                    .constraint = .{
+                        .event_simulation_lifetime = true,
+                    },
+                } };
+            }
+            /// the step interval used for the FixedUpdate stage
+            pub fn globalFixedStepInterval(duration: std.Io.Duration) Constraint {
+                return .{ .global = .{
+                    .constraint = .{
+                        .fixed_step_interval = duration,
+                    },
+                } };
+            }
             /// will use only main thread without multithreading overhead if set to 1
             pub fn stageNumThreads(comptime stage: StageLabel, comptime n: usize) Constraint {
                 return .{ .stage = .{
@@ -43,6 +65,9 @@ pub const Constraint = union(enum) {
         };
     }
 
+    global: struct {
+        constraint: GlobalConstraint,
+    },
     system: struct {
         system: type,
         constraint: SystemConstraint,
@@ -51,7 +76,34 @@ pub const Constraint = union(enum) {
         stage: StageLabel,
         constraint: StageConstraint,
     },
-
+    pub fn getGlobalEventSimulationLifetime(comptime constraints: []const @This()) bool {
+        inline for (constraints) |constraint| {
+            switch (constraint) {
+                .global => |g| {
+                    switch (g.constraint) {
+                        .event_simulation_lifetime => |e| return e,
+                        else => {},
+                    }
+                },
+                else => {},
+            }
+        }
+        return false;
+    }
+    pub fn getGlobalFixedStepInterval(comptime constraints: []const @This()) std.Io.Duration {
+        inline for (constraints) |constraint| {
+            switch (constraint) {
+                .global => |g| {
+                    switch (g.constraint) {
+                        .fixed_step_interval => |d| return d,
+                        else => {},
+                    }
+                },
+                else => {},
+            }
+        }
+        return std.Io.Duration.fromNanoseconds(33_333_333); // 30 FPS
+    }
     pub fn getStageNumThreads(comptime constraints: []const @This(), comptime stage: StageLabel) usize {
         inline for (constraints) |constraint| {
             switch (constraint) {
