@@ -63,5 +63,11 @@ pub fn Mut(comptime options: MutOptions) type {
         pub inline fn clone(self: @This()) T {
             return self.getRefConst().*;
         }
+        pub inline fn getPtr(self: @This()) *T {
+            if (comptime Components.hasChangedMetadata(T)) {
+                @compileError("You can't get a raw pointer to a component with changed metadata");
+            }
+            return self.getRefMut();
+        }
     };
 }

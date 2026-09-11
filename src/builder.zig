@@ -200,12 +200,16 @@ pub const AppBuilder = struct {
                 const stage_label_name, const system_name = tuple;
                 const stage_label = @field(StructType, stage_label_name);
                 const function = @field(StructType, system_name);
-                systems = systems ++ .{System(function, ctx)};
+                systems = systems ++ .{System(function, ctx, stage_label)};
                 labels = labels ++ .{stage_label};
             }
         }
         return .{
-            .options = .{ .Context = ctx },
+            .options = .{
+                .Context = ctx,
+                .Systems = systems,
+                .Labels = labels,
+            },
         };
     }
     pub fn addConstraint(comptime self: @This(), comptime constraint: Constraint) @This() {

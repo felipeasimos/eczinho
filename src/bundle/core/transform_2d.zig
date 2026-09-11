@@ -22,10 +22,5 @@ pub const Position = struct {
 };
 
 pub const Rotation = struct {
-    angle: f32,
-};
-
-pub const Scale = struct {
-    x: f32,
-    y: f32,
+    radians: f32,
 };

@@ -261,6 +261,23 @@ fn SparseQueryFactory(comptime mark: anytype, comptime options: InnerQueryOption
             }
             return true;
         }
+        /// use query to get an specific Entity
+        /// if the entity doesn't have the tuple, return null
+        pub fn getOpt(self: @This(), entt: Entity) ?ResultTupleType {
+            const dense_storage_address = self.world.getDenseStorageAddress(entt);
+            if (self.hasValidTicks(entt, dense_storage_address)) {
+                return self.getResultTuple(entt, dense_storage_address);
+            }
+            return null;
+        }
+        /// use query to get an specific Entity
+        /// if the entity doesn't have the tuple, panic
+        pub fn get(self: @This(), entt: Entity) ResultTupleType {
+            const dense_storage_address = self.world.getDenseStorageAddress(entt);
+            std.debug.assert(self.hasValidTicks(dense_storage_address));
+            return self.getResultTuple(entt, dense_storage_address);
+        }
+        /// peek next tuple in the query
         pub fn peek(self: @This()) ?ResultTupleType {
             for (self.archetypes.items) |sig| {
                 const arch = self.world.archetype_store.getArchetypeFromSignature(sig);
@@ -443,6 +460,23 @@ fn DenseQueryFactory(comptime mark: anytype, comptime options: InnerQueryOptions
             }
             return true;
         }
+        /// use query to get an specific Entity
+        /// if the entity doesn't have the tuple, return null
+        pub fn getOpt(self: @This(), entt: Entity) ?ResultTupleType {
+            const dense_storage_address = self.world.getDenseStorageAddress(entt);
+            if (self.hasValidTicks(dense_storage_address)) {
+                return self.getResultTuple(entt, dense_storage_address);
+            }
+            return null;
+        }
+        /// use query to get an specific Entity
+        /// if the entity doesn't have the tuple, panic
+        pub fn get(self: @This(), entt: Entity) ResultTupleType {
+            const dense_storage_address = self.world.getDenseStorageAddress(entt);
+            std.debug.assert(self.hasValidTicks(dense_storage_address));
+            return self.getResultTuple(entt, dense_storage_address);
+        }
+        /// peek next tuple in the query
         pub fn peek(self: @This()) ?ResultTupleType {
             for (self.storages.items) |sig| {
                 const stor = self.world.storage_store.getStorageFromSignature(sig);

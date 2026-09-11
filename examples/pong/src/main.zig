@@ -31,7 +31,7 @@ const PADDLE_SPEED = 120;
 // const PADDLE_SPEED = 0.04;
 
 // components
-const Position = ecs.CoreBundles.transform.Position;
+const Position = ecs.CoreBundles.transform2d.Position;
 const Visible = ecs.CoreBundles.visibility.Visible;
 const Velocity = struct {
     x: f32,

@@ -307,6 +307,7 @@ pub fn TypeHasher(comptime Types: []const type) type {
             if (comptime @TypeOf(tid_or_type) == TypeId) {
                 return TypeIdIndexMap.get(tid_or_type);
             } else if (comptime isRegisteredType(tid_or_type)) {
+                @setEvalBranchQuota(Len * 10000);
                 if (comptime std.mem.indexOfScalar(type, Types, tid_or_type)) |idx| {
                     return idx;
                 }

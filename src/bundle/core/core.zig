@@ -1,7 +1,9 @@
 pub const hierarchy = @import("hierarchy.zig");
-pub const transform = @import("transform.zig");
+pub const transform2d = @import("transform_2d.zig");
 pub const visibility = @import("visibility.zig");
+pub const physics2d = @import("physics_2d.zig");
 
-pub const Hierarchy = @import("hierarchy.zig").Hierarchy;
-pub const Transform = @import("transform.zig").Transform;
-pub const Visibility = @import("visibility.zig").Visibility;
+pub const Hierarchy = hierarchy.Hierarchy;
+pub const Transform = transform2d.Transform;
+pub const Visibility = visibility.Visibility;
+pub const Physics2D = physics2d.Physics2D;
