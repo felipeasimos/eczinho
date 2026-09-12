@@ -71,7 +71,7 @@ pub fn Scheduler(comptime options: SchedulerOptions) type {
         pub const StepInterval: std.Io.Duration = Constraint.getGlobalFixedStepInterval(Constraints);
         pub const EventHasSimulationLifetime: bool = Constraint.getGlobalEventSimulationLifetime(Constraints);
 
-        pub const World = options.Context.GetWorldType();
+        pub const World = options.Context.World;
         pub const TypeStore = TypeStoreFactory(.{
             .TypeHasher = Resources,
         });

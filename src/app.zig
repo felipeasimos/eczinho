@@ -34,6 +34,12 @@ pub fn AppContext(comptime options: AppContextOptions) type {
         pub const Bundles = options.Bundles;
         pub const DenseStorageConfig = options.DenseStorageConfig;
         pub const Delta = TimerDelta;
+        pub const World = WorldFactory(.{
+            .Entity = Entity,
+            .Components = Components,
+            .DenseStorageConfig = DenseStorageConfig,
+        });
+
         const ResourceStore = resource.TypeStore(.{
             .TypeHasher = Resources,
         });
@@ -49,7 +55,7 @@ pub fn AppContext(comptime options: AppContextOptions) type {
                 .request = req,
                 .Entity = Entity,
                 .Components = Components,
-                .World = GetWorldType(),
+                .World = World,
             });
         }
         /// use in systems to obtain a Commands object. System signature should be like:
@@ -130,14 +136,6 @@ pub fn AppContext(comptime options: AppContextOptions) type {
         /// ConstraintBuilder.directlyAfter(.Update, systemAFn, systemBFn);
         /// ```
         pub const ConstraintBuilder = constraint.Constraint.Builder(@This());
-
-        pub fn GetWorldType() type {
-            return WorldFactory(.{
-                .Entity = Entity,
-                .Components = Components,
-                .DenseStorageConfig = DenseStorageConfig,
-            });
-        }
     };
 }
 

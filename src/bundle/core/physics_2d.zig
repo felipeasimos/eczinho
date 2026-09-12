@@ -1,4 +1,6 @@
 //TODO:
+//keep contact inside physics engine, not as an event
+//Refactor Contact — stop storing stale penetration; recompute it from current positions.
 //Solver iterations — resolve all contacts multiple times per fixed update.
 //Fix/update the simulation order — settle on a proper integrate → detect → solve pipeline.
 //Friction — prevent objects from sliding indefinitely.
@@ -23,7 +25,7 @@ pub const Physics2D = Bundle{
 
 pub fn BundleContextConstructor(comptime Entity: type) BundleContext {
     return BundleContext.Builder.init()
-        .addComponents(&.{ Velocity, SquareCollider, ContactEventConstructor(Entity), Physical2DBody, Kinematic, Dynamic, Static, Mass, Material })
+        .addComponents(&.{ Velocity, SquareCollider, RectangleCollider, CircleCollider, ContactEventConstructor(Entity), Physical2DBody, Kinematic, Dynamic, Static, Mass, Material })
         .addEvents(&.{ContactEventConstructor(Entity)})
         .addResources(&.{*Physics2DEngine})
         .build();

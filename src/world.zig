@@ -106,7 +106,7 @@ pub fn World(comptime options: WorldOptions) type {
             return self.global_tick;
         }
 
-        pub fn len(self: *@This()) usize {
+        pub fn len(self: *const @This()) usize {
             var count: usize = 0;
             var iter = self.archetype_store.iterator();
             while (iter.next()) |arch| {
@@ -163,7 +163,7 @@ pub fn World(comptime options: WorldOptions) type {
             }
         }
 
-        pub fn has(self: *@This(), comptime Component: type, entt: Entity) bool {
+        pub fn has(self: *const @This(), comptime Component: type, entt: Entity) bool {
             std.debug.assert(self.valid(entt));
             return switch (comptime Components.getStorageType(Component)) {
                 .Dense => self.getEntityArchetype(entt).has(Component),
@@ -254,7 +254,7 @@ pub fn World(comptime options: WorldOptions) type {
             };
         }
 
-        pub fn getConst(self: *@This(), comptime Component: type, entt: Entity) *Component {
+        pub fn getConst(self: *const @This(), comptime Component: type, entt: Entity) *const Component {
             std.debug.assert(self.valid(entt));
             return switch (comptime Components.getStorageType(Component)) {
                 .Dense => dense: {

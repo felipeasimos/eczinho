@@ -233,7 +233,7 @@ pub const AppBuilder = struct {
         return new;
     }
     pub fn build(comptime self: @This(), allocator: std.mem.Allocator, io: std.Io) !app.App(self.options) {
-        const World = self.options.Context.GetWorldType();
+        const World = self.options.Context.World;
         const TypeStore = TypeStoreFactory(.{
             .TypeHasher = self.options.Context.Resources,
         });

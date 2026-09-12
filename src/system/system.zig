@@ -42,7 +42,7 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
         const Resources = Context.Resources;
         const Events = Context.Events;
 
-        const World = Context.GetWorldType();
+        const World = Context.World;
         const TypeStore = TypeStoreFactory(.{
             .TypeHasher = Resources,
         });
@@ -182,6 +182,7 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
                     std.mem.Allocator => deps.world.allocator,
                     std.Io => deps.io,
                     Delta => deps.delta,
+                    *const World => deps.world,
                     else => _else: {
                         if (comptime Resources.getTypeInfo(ArgType)) |info| {
                             const Root = info.root;
@@ -206,6 +207,7 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
                 const T = Param.type.?;
                 if (comptime T == std.mem.Allocator) continue;
                 if (comptime T == std.Io) continue;
+                if (comptime T == *const World) continue;
                 // if not resource (thus, managed by the ECS), deinit it (if possible)
                 if (comptime Resources.getTypeInfo(T) == null) {
                     if (comptime @hasDecl(T, "deinit")) {

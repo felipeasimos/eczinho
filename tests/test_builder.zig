@@ -2,7 +2,7 @@ const eczinho = @import("eczinho");
 const std = @import("std");
 
 test "AppContextBuilder" {
-    const Transform = eczinho.CoreBundles.transform.Transform;
+    const Transform = eczinho.CoreBundles.transform2d.Transform;
     const typeA = struct { a: f32 };
     const typeB = struct { a: u32 };
     const entity_config: eczinho.entity.EntityOptions = .{ .index_bits = 10, .version_bits = 11 };
@@ -18,9 +18,9 @@ test "AppContextBuilder" {
 }
 
 test "AppBuilder" {
-    const Position = eczinho.CoreBundles.transform.Position;
-    const Rotation = eczinho.CoreBundles.transform.Rotation;
-    const Transform = eczinho.CoreBundles.transform.Transform;
+    const Position = eczinho.CoreBundles.transform2d.Position;
+    const Rotation = eczinho.CoreBundles.transform2d.Rotation;
+    const Transform = eczinho.CoreBundles.transform2d.Transform;
     const Hierarchy = eczinho.CoreBundles.hierarchy.Hierarchy;
     const ChildConstructor = eczinho.CoreBundles.hierarchy.ChildConstructor;
     const ParentConstructor = eczinho.CoreBundles.hierarchy.ParentConstructor;

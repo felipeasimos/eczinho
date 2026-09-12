@@ -67,7 +67,7 @@ pub fn ArchetypeStore(options: ArchetypeStoreOptions) type {
             entry.value_ptr.* = arch_ptr;
             return arch_ptr;
         }
-        pub fn iterator(self: *@This()) @FieldType(@This(), "archetypes").ValueIterator {
+        pub fn iterator(self: *const @This()) @FieldType(@This(), "archetypes").ValueIterator {
             return self.archetypes.valueIterator();
         }
     };

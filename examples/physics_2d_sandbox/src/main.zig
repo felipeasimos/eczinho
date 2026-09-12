@@ -5,6 +5,7 @@ const ecs = @import("eczinho");
 pub const tracy_impl = @import("tracy_impl");
 const tracy = @import("tracy");
 const physics2d = ecs.CoreBundles.physics2d;
+const world_debug_server = ecs.CoreBundles.world_debug_server;
 
 pub const tracy_options: tracy.Options = .{
     .on_demand = true,
@@ -45,6 +46,7 @@ const Context = ecs.AppContextBuilder.init()
     .addBundle(ecs.CoreBundles.Transform)
     .addBundle(ecs.CoreBundles.Visibility)
     .addBundle(ecs.CoreBundles.Physics2D)
+    .addBundle(ecs.CoreBundles.WorldDebugServer)
     .build();
 
 const Commands = Context.Commands;
@@ -82,15 +84,18 @@ fn spawnGround(commands: Commands) !void {
     const width: f32 = @floatFromInt(rl.getScreenWidth());
     const height: f32 = @floatFromInt(rl.getScreenHeight());
 
-    _ = commands.spawn()
-        .add(Position{ .x = width / 2, .y = height - 30 })
-        .add(Visible.Visible)
-        .add(Material{ .density = 0.1, .friction = 0.1, .restitution = 0.5 })
-        .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0 })
-        .add(Velocity{ .x = 0, .y = 0, .radians = 0 })
-        .add(Static{})
-        .add(Physics2DBody{})
-        .add(SquareCollider{ .half_size = 10 });
+    for (0..10) |i| {
+        const x = width / 4 + (11 * @as(f32, @floatFromInt(i)));
+        _ = commands.spawn()
+            .add(Position{ .x = x, .y = height - 30 })
+            .add(Visible.Visible)
+            .add(Material{ .density = 0.1, .friction = 0.1, .restitution = 0.5 })
+            .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0 })
+            .add(Velocity{ .x = 0, .y = 0, .radians = 0 })
+            .add(Static{})
+            .add(Physics2DBody{})
+            .add(SquareCollider{ .half_size = 10 });
+    }
 }
 
 fn startRender() void {
@@ -107,6 +112,7 @@ fn renderObjects(q: Query(.{ .q = &.{ Position, physics2d.SquareCollider, Visibl
     while (iter.next()) |data| {
         const pos, const square, const vis = data;
         if (vis == .Hidden) continue;
+        // std.debug.print("printing square at x, y: {}, {}, square side: {}\n", .{ pos.x, pos.y, square.half_size });
         rl.drawRectangleLinesEx(
             .{ .x = pos.x, .y = pos.y, .width = square.half_size * 2, .height = square.half_size * 2 },
             2,
@@ -185,6 +191,8 @@ pub fn main(init: std.process.Init) !void {
         break :blk seed;
     });
     var engine = ecs.CoreBundles.physics2d.Physics2DEngine.init(50);
+    var debug_server: world_debug_server.DebugServer = .init;
+    app.insertResource(&debug_server);
     app.insertResource(&engine);
     app.insertResource(prng.random());
     app.insertResource(Score{});
