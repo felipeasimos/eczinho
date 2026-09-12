@@ -28,6 +28,10 @@ pub fn EntityRegistry(comptime options: EntityRegistryOptions) type {
             return &self.entities_to_locations.items[entt.index];
         }
 
+        pub inline fn getEntityLocationConst(self: *const @This(), entt: Entity) EntityLocation {
+            return self.entities_to_locations.items[entt.index];
+        }
+
         pub inline fn setEntityDenseIndex(self: *@This(), entt_index: usize, dense_index: usize) void {
             self.entities_to_locations.items[entt_index].dense_index = dense_index;
         }
@@ -36,7 +40,7 @@ pub fn EntityRegistry(comptime options: EntityRegistryOptions) type {
             self.entities_to_locations.items[entt_index].archetype_vec_index = archetype_index;
         }
 
-        pub inline fn valid(self: *@This(), entt: Entity) bool {
+        pub inline fn valid(self: *const @This(), entt: Entity) bool {
             if (entt.index >= self.entities_to_locations.items.len) return false;
             return self.entities_to_locations.items[entt.index].version == entt.version;
         }

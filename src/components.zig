@@ -30,10 +30,12 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
         pub const getCanonicalType = Hasher.getCanonicalType;
         pub const getAlignment = Hasher.getAlignment;
         pub const MaxAlignment = Hasher.MaxAlignment;
+        pub const getType = Hasher.getType;
         pub const getSize = Hasher.getSize;
         pub const getIndex = Hasher.getIndex;
         pub const getIdFromIndex = Hasher.getIdFromIndex;
         pub const getIdFromName = Hasher.getIdFromName;
+        pub const getIdFromLastName = Hasher.getIdFromLastName;
         pub const getName = Hasher.getName;
         pub const checkType = Hasher.checkType;
         pub const getAsUnion = Hasher.getAsUnion;
@@ -221,10 +223,6 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
 
         pub fn len(self: *const @This()) usize {
             return self.bitset.count();
-        }
-
-        pub fn getType(tid_or_component: anytype) type {
-            return ComponentTypes[getIndex(tid_or_component)];
         }
 
         pub fn format(self: *const @This(), w: *std.Io.Writer) !void {

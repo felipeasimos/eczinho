@@ -224,6 +224,10 @@ pub fn TypeHasher(comptime Types: []const type) type {
             };
         }
 
+        pub fn getType(tid_or_type: anytype) type {
+            return Types[getIndex(tid_or_type)];
+        }
+
         pub const TypeInfo = struct {
             access: AccessType,
             root: type,
@@ -321,15 +325,28 @@ pub fn TypeHasher(comptime Types: []const type) type {
         }
 
         pub inline fn getIdFromName(name: []const u8) ?TypeId {
-            var iter = TypeIdNameMap.iterator();
-            while (iter.next()) |entry| {
-                if (std.mem.eql(entry.value.*, name)) {
-                    return entry.key;
+            inline for (Types) |T| {
+                if (std.mem.eql(u8, name, comptime getName(T))) {
+                    return hash(T);
                 }
             }
             return null;
         }
 
+        pub inline fn getIdFromLastName(name: []const u8) ?TypeId {
+            // std.debug.print("name we are looking for: '{}'\n", .{name});
+            inline for (Types) |T| {
+                comptime var iter = std.mem.splitBackwardsScalar(u8, getName(T), '.');
+                const component_last_name = comptime iter.next().?;
+                // std.debug.print("searching using: '{}'\n", .{component_last_name});
+                if (std.mem.eql(u8, name, component_last_name)) {
+                    return hash(T);
+                }
+            }
+            return null;
+        }
+
+        /// FQN
         pub inline fn getName(tid_or_type: anytype) [:0]const u8 {
             if (comptime @TypeOf(tid_or_type) == TypeId) {
                 return TypeIdNameMap.get(tid_or_type);

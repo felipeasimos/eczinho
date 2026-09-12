@@ -83,11 +83,17 @@ pub fn ChunkFactory(comptime options: ChunksOptions) type {
             }
             return false;
         }
-        pub fn getConst(self: *@This(), comptime Component: type, index: usize) Component {
+        pub fn getConst(self: *const @This(), comptime Component: type, index: usize) Component {
             std.debug.assert(index < self.len());
-            return self.get(Component, index).*;
+            const arr_offset = arr_offset: {
+                if (comptime Component == Entity) break :arr_offset 0;
+                break :arr_offset self.chunks.chunk_layout.component_data_offsets.get(comptime Components.hash(Component)).?;
+            };
+            const offset = arr_offset + @sizeOf(Component) * index;
+            const aligned_component_ptr: *const Component = @alignCast(std.mem.bytesAsValue(Component, self.memory[offset .. offset + @sizeOf(Component)]));
+            return aligned_component_ptr.*;
         }
-        pub inline fn len(self: *@This()) usize {
+        pub inline fn len(self: *const @This()) usize {
             return self.count;
         }
         /// Return swapped entity and its new index

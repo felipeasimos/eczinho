@@ -86,7 +86,7 @@ pub fn Table(comptime options: TableOptions) type {
         pub fn get(self: *@This(), index: usize) *Component {
             return &self.data.data.items[index];
         }
-        pub fn getConst(self: *@This(), index: usize) Component {
+        pub fn getConst(self: *const @This(), index: usize) Component {
             return self.data.data.items[index];
         }
         pub fn reserve(self: *@This(), allocator: std.mem.Allocator) !void {

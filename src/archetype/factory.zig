@@ -60,7 +60,7 @@ pub fn Archetype(comptime options: ArchetypeOptions) type {
             return self.entities.items.len;
         }
 
-        pub inline fn has(self: *@This(), tid_or_component: anytype) bool {
+        pub inline fn has(self: *const @This(), tid_or_component: anytype) bool {
             return self.signature.has(tid_or_component);
         }
 

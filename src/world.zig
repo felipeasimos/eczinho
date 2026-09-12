@@ -122,7 +122,7 @@ pub fn World(comptime options: WorldOptions) type {
             return self.entity_registry.create(self.allocator, empty_arch);
         }
 
-        pub inline fn valid(self: *@This(), entt: Entity) bool {
+        pub inline fn valid(self: *const @This(), entt: Entity) bool {
             return self.entity_registry.valid(entt);
         }
 
@@ -166,8 +166,11 @@ pub fn World(comptime options: WorldOptions) type {
         pub fn has(self: *const @This(), comptime Component: type, entt: Entity) bool {
             std.debug.assert(self.valid(entt));
             return switch (comptime Components.getStorageType(Component)) {
-                .Dense => self.getEntityArchetype(entt).has(Component),
-                .Sparse => self.sparse_sets.contains(entt, Component),
+                .Dense => dense: {
+                    const location = self.entity_registry.getEntityLocationConst(entt);
+                    break :dense location.storage.contains(Component, entt, location.dense_index);
+                },
+                .Sparse => self.sparse_sets.getConst(entt.index),
             };
         }
 
@@ -254,11 +257,11 @@ pub fn World(comptime options: WorldOptions) type {
             };
         }
 
-        pub fn getConst(self: *const @This(), comptime Component: type, entt: Entity) *const Component {
+        pub fn getConst(self: *const @This(), comptime Component: type, entt: Entity) Component {
             std.debug.assert(self.valid(entt));
             return switch (comptime Components.getStorageType(Component)) {
                 .Dense => dense: {
-                    const location = self.entity_registry.getEntityLocation(entt);
+                    const location = self.entity_registry.getEntityLocationConst(entt);
                     break :dense location.storage.getConst(Component, location.dense_index);
                 },
                 .Sparse => self.sparse_sets.getConst(entt.index),
