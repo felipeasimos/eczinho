@@ -159,7 +159,32 @@ pub const DebugServer = struct {
             },
         });
     }
-    fn processRequest(comptime AppContext: type, world: *const AppContext.World, debug_request: DebugRequestConstructor(AppContext), http_request: *std.http.Server.Request) !void {
+    fn processEntityInfoRequest(comptime AppContext: type, allocator: std.mem.Allocator, world: *const AppContext.World, debug_request: DebugRequestConstructor(AppContext), http_request: *std.http.Server.Request) !void {
+        const DebugResponseEntityInfo = DebugResponseEntityInfoConstructor(AppContext);
+        var json_response_buffer: [16 * 1024]u8 = undefined;
+        var response_writer = std.Io.Writer.fixed(&json_response_buffer);
+
+        if (debug_request.entity()) |entt| {
+            var value = try DebugResponseEntityInfo.init(allocator, world, entt);
+            defer value.deinit(allocator);
+            const formatter = std.json.fmt(value, .{ .whitespace = .indent_2 });
+            try formatter.format(&response_writer);
+            try http_request.respond(json_response_buffer[0..response_writer.end], .{
+                .status = .ok,
+                .extra_headers = &.{
+                    .{ .name = "content-type", .value = "application/json" },
+                },
+            });
+        }
+
+        try http_request.respond("{{\"errors\": [\"Missing valid entity\"] }}", .{
+            .status = .bad_request,
+            .extra_headers = &.{
+                .{ .name = "content-type", .value = "application/json" },
+            },
+        });
+    }
+    fn processRequest(comptime AppContext: type, allocator: std.mem.Allocator, world: *const AppContext.World, debug_request: DebugRequestConstructor(AppContext), http_request: *std.http.Server.Request) !void {
         // const DebugResponseGet = DebugResponseGetConstructor(AppContext);
         // LEN
         if (std.mem.eql(u8, debug_request.operation(), "len")) {
@@ -172,6 +197,10 @@ pub const DebugServer = struct {
         // GET
         if (std.mem.eql(u8, debug_request.operation(), "get")) {
             return processGetRequest(AppContext, world, debug_request, http_request);
+        }
+        // ENTITY INFO
+        if (std.mem.eql(u8, debug_request.operation(), "entity_info")) {
+            return processEntityInfoRequest(AppContext, allocator, world, debug_request, http_request);
         }
         try http_request.respond("{{\"errors\": [\"Invalid Operation\"] }}", .{
             .status = .bad_request,
@@ -224,6 +253,31 @@ pub const DebugServer = struct {
                         },
                     },
                 };
+            }
+        };
+    }
+    fn DebugResponseEntityInfoConstructor(comptime AppContext: type) type {
+        return struct {
+            components: std.ArrayList(AppContext.Components.Union),
+            pub fn init(allocator: std.mem.Allocator, world: *const AppContext.World, entt: AppContext.Entity) !@This() {
+                var components: std.ArrayList(AppContext.Components.Union) = .empty;
+                comptime var iter = AppContext.Components.TypeIterator.init();
+                inline while (iter.nextType()) |Component| {
+                    if (world.has(Component, entt)) {
+                        const value = blk: {
+                            if (@sizeOf(Component) == 0) {
+                                break :blk AppContext.Components.getAsUnion(Component{});
+                            } else {
+                                break :blk AppContext.Components.getAsUnion(world.getConst(Component, entt));
+                            }
+                        };
+                        try components.append(allocator, value);
+                    }
+                }
+                return .{ .components = components };
+            }
+            pub fn deinit(self: *@This(), allocator: std.mem.Allocator) void {
+                self.components.deinit(allocator);
             }
         };
     }
@@ -314,7 +368,7 @@ pub const DebugServer = struct {
                 var debug_request: DebugRequest = try parseRequestBody(AppContext, allocator, &request);
                 defer debug_request.deinit(allocator);
 
-                try processRequest(AppContext, world, debug_request, &request);
+                try processRequest(AppContext, allocator, world, debug_request, &request);
 
                 try request.respond("Hello from zig 0.16 with body\n", .{
                     .status = .ok,
