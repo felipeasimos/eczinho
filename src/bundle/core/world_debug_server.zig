@@ -46,7 +46,10 @@ pub fn BundleSystems(comptime AppContext: type) type {
         }
         pub const processServerRequestLabel: StageLabel = .Update;
         pub fn processServerRequest(allocator: std.mem.Allocator, io: std.Io, debug_server: Resource(*DebugServer), world: *const World) !void {
-            try debug_server.answerOneRequest(allocator, io, world);
+            debug_server.answerOneRequest(allocator, io, world, AppContext) catch |err| {
+                std.log.err("Couldn't respond to request: {}", .{err});
+                return err;
+            };
         }
     };
 }
@@ -64,8 +67,16 @@ pub const DebugServer = struct {
         };
         self.server_thread = thread;
     }
-    pub fn answerOneRequest(self: *@This(), allocator: std.mem.Allocator, io: std.Io, world: anytype) !void {
-        _ = allocator;
+    fn DebugRequestConstructor(comptime AppContext: type) type {
+        return struct {
+            /// "get", "len", "list_components"
+            operation: []const u8,
+            entt: ?AppContext.Entity = null,
+            component: ?[]const u8 = null,
+        };
+    }
+    pub fn answerOneRequest(self: *@This(), allocator: std.mem.Allocator, io: std.Io, world: anytype, comptime AppContext: type) !void {
+        const DebugRequest = DebugRequestConstructor(AppContext);
         _ = world;
         if (self.streams.pop()) |stream| {
             defer stream.close(io);
@@ -80,18 +91,68 @@ pub const DebugServer = struct {
                 &reader.interface,
                 &writer.interface,
             );
+
             var request: std.http.Server.Request = http_server.receiveHead() catch |err| {
                 std.log.err("failed to receive request: {}", .{err});
                 return;
             };
 
-            std.log.debug("{s} {s}", .{ @tagName(request.head.method), request.head.target });
-            try request.respond("Hello from zig 0.16\n", .{
-                .status = .ok,
-                .extra_headers = &.{
-                    .{ .name = "content-type", .value = "text/plain" },
-                },
+            std.log.debug("{s} {s}", .{
+                @tagName(request.head.method),
+                request.head.target,
             });
+
+            // with body
+            if (request.head.content_length) |content_length| {
+                var body_buffer: [16 * 1024]u8 = undefined;
+                var body_reader: *std.Io.Reader = request.readerExpectNone(&body_buffer);
+
+                const body = try body_reader.readAlloc(allocator, content_length);
+                defer allocator.free(body);
+
+                std.log.debug("{s}\n", .{body});
+
+                const debug_request_parsed = std.json.parseFromSlice(DebugRequest, allocator, body, .{}) catch |err| {
+                    switch (err) {
+                        error.MissingField => try request.respond("Missing field", .{
+                            .status = .bad_request,
+                            .extra_headers = &.{
+                                .{ .name = "content-type", .value = "text/plain" },
+                            },
+                        }),
+                        else => {},
+                    }
+                    return err;
+                };
+                defer debug_request_parsed.deinit();
+
+                const debug_request = debug_request_parsed.value;
+                if (std.mem.eql(u8, debug_request.operation, "len")) {
+                    // if(debug_request.component) |component_name| {
+                    //     if(AppContext.Components.getIdFromName(component_name)) |component_tid| {
+                    //         switch (component_tid) {
+                    //             inline else => |component| {
+                    //                 world.len(
+                    //             }
+                    //         }
+                    //     }
+                    // }
+                }
+
+                try request.respond("Hello from zig 0.16 with body\n", .{
+                    .status = .ok,
+                    .extra_headers = &.{
+                        .{ .name = "content-type", .value = "text/plain" },
+                    },
+                });
+            } else {
+                try request.respond("Hello from zig 0.16 without body\n", .{
+                    .status = .ok,
+                    .extra_headers = &.{
+                        .{ .name = "content-type", .value = "text/plain" },
+                    },
+                });
+            }
         }
     }
 };

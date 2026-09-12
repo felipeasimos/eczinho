@@ -33,6 +33,7 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
         pub const getSize = Hasher.getSize;
         pub const getIndex = Hasher.getIndex;
         pub const getIdFromIndex = Hasher.getIdFromIndex;
+        pub const getIdFromName = Hasher.getIdFromName;
         pub const getName = Hasher.getName;
         pub const checkType = Hasher.checkType;
         pub const getAsUnion = Hasher.getAsUnion;

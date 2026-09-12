@@ -320,6 +320,16 @@ pub fn TypeHasher(comptime Types: []const type) type {
             return @as(TypeId, @enumFromInt(index));
         }
 
+        pub inline fn getIdFromName(name: []const u8) ?TypeId {
+            var iter = TypeIdNameMap.iterator();
+            while (iter.next()) |entry| {
+                if (std.mem.eql(entry.value.*, name)) {
+                    return entry.key;
+                }
+            }
+            return null;
+        }
+
         pub inline fn getName(tid_or_type: anytype) [:0]const u8 {
             if (comptime @TypeOf(tid_or_type) == TypeId) {
                 return TypeIdNameMap.get(tid_or_type);
