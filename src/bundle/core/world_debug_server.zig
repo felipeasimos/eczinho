@@ -83,6 +83,24 @@ pub const DebugServer = struct {
             return err;
         };
     }
+    fn processEntitiesRequest(comptime AppContext: type, allocator: std.mem.Allocator, world: *const AppContext.World, _: DebugRequestConstructor(AppContext), http_request: *std.http.Server.Request) !void {
+        const DebugResponseEntities = DebugResponseEntitiesConstructor(AppContext);
+        var json_response_buffer: [16 * 1024]u8 = undefined;
+        var response_writer = std.Io.Writer.fixed(&json_response_buffer);
+
+        var value = try DebugResponseEntities.init(allocator, world);
+        defer value.deinit(allocator);
+        const formatter = std.json.fmt(value, .{ .whitespace = .indent_2 });
+        try formatter.format(&response_writer);
+
+        try http_request.respond(json_response_buffer[0..response_writer.end], .{
+            .status = .ok,
+            .extra_headers = &.{
+                .{ .name = "content-type", .value = "application/json" },
+            },
+        });
+    }
+
     fn processLenRequest(comptime AppContext: type, world: *const AppContext.World, _: DebugRequestConstructor(AppContext), http_request: *std.http.Server.Request) !void {
         const DebugResponseLen = DebugResponseLenConstructor(AppContext);
         var json_response_buffer: [16 * 1024]u8 = undefined;
@@ -185,7 +203,6 @@ pub const DebugServer = struct {
         });
     }
     fn processRequest(comptime AppContext: type, allocator: std.mem.Allocator, world: *const AppContext.World, debug_request: DebugRequestConstructor(AppContext), http_request: *std.http.Server.Request) !void {
-        // const DebugResponseGet = DebugResponseGetConstructor(AppContext);
         // LEN
         if (std.mem.eql(u8, debug_request.operation(), "len")) {
             return processLenRequest(AppContext, world, debug_request, http_request);
@@ -201,6 +218,10 @@ pub const DebugServer = struct {
         // ENTITY INFO
         if (std.mem.eql(u8, debug_request.operation(), "entity_info")) {
             return processEntityInfoRequest(AppContext, allocator, world, debug_request, http_request);
+        }
+        // ENTITIES
+        if (std.mem.eql(u8, debug_request.operation(), "entities")) {
+            return processEntitiesRequest(AppContext, allocator, world, debug_request, http_request);
         }
         try http_request.respond("{{\"errors\": [\"Invalid Operation\"] }}", .{
             .status = .bad_request,
@@ -278,6 +299,22 @@ pub const DebugServer = struct {
             }
             pub fn deinit(self: *@This(), allocator: std.mem.Allocator) void {
                 self.components.deinit(allocator);
+            }
+        };
+    }
+    fn DebugResponseEntitiesConstructor(comptime AppContext: type) type {
+        return struct {
+            entities: std.ArrayList(AppContext.Entity.Int),
+            pub fn init(allocator: std.mem.Allocator, world: *const AppContext.World) !@This() {
+                var entities: std.ArrayList(AppContext.Entity.Int) = .empty;
+                var arch_iter = world.archetype_store.iterator();
+                while (arch_iter.next()) |arch| {
+                    try entities.appendSlice(allocator, @ptrCast(arch.*.entities.items));
+                }
+                return .{ .entities = entities };
+            }
+            pub fn deinit(self: *@This(), allocator: std.mem.Allocator) void {
+                self.entities.deinit(allocator);
             }
         };
     }
