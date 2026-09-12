@@ -65,6 +65,19 @@ fn handleExit(
         writer.write(ecs.AppEvents.AppExit{});
     }
 }
+fn spawnSquareOnClick(commands: Commands) !void {
+    if (!rl.isMouseButtonReleased(.right)) return;
+    const mouse_vec = rl.getMousePosition();
+    _ = commands.spawn()
+        .add(Velocity{ .x = 0, .y = 0, .radians = 0 })
+        .add(Position{ .x = mouse_vec.x, .y = mouse_vec.y })
+        .add(Visible.Visible)
+        .add(Dynamic{})
+        .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0.1 })
+        .add(Physics2DBody{})
+        .add(Material{ .density = 0.1, .friction = 0.1, .restitution = 1 })
+        .add(SquareCollider{ .half_size = 10 });
+}
 
 fn spawnSquare(commands: Commands) !void {
     const width: f32 = @floatFromInt(rl.getScreenWidth());
@@ -117,6 +130,25 @@ fn renderObjects(q: Query(.{ .q = &.{ Position, physics2d.SquareCollider, Visibl
             .{ .x = pos.x, .y = pos.y, .width = square.half_size * 2, .height = square.half_size * 2 },
             2,
             rl.Color.white,
+        );
+    }
+}
+
+fn renderEntityIds(q: Query(.{ .q = &.{ Position, Visible, Entity } })) !void {
+    var iter = q.iter();
+    while (iter.next()) |data| {
+        const pos, const vis, const entt: Entity = data;
+        if (vis == .Hidden) continue;
+        const font_size: usize = 15;
+        var buf: [1024]u8 = undefined;
+        const str = try std.fmt.bufPrintZ(&buf, "{}", .{entt.toInt()});
+        const text_width: f32 = @floatFromInt(rl.measureText(str, font_size));
+        rl.drawText(
+            str,
+            @as(i32, @intFromFloat(pos.x - (text_width / 2))),
+            @as(i32, @intFromFloat(pos.y)),
+            font_size,
+            rl.Color.red,
         );
     }
 }
@@ -174,10 +206,11 @@ pub fn main(init: std.process.Init) !void {
         .addSystem(.Startup, spawnGround)
         .addSystem(.Startup, spawnSquare)
         .addSystem(.Update, handleExit)
+        .addSystem(.Update, spawnSquareOnClick)
         .addSystem(.Render, startRender)
         .addSystem(.Render, renderFPS)
-        // .addSystem(.Render, renderScore)
         .addSystem(.Render, renderObjects)
+        .addSystem(.Render, renderEntityIds)
         .addSystem(.Render, endRender)
         .addConstraint(ConstraintBuilder.stageNumThreads(.Render, 1))
         .addConstraint(ConstraintBuilder.globalEventSimulationLifetime())
