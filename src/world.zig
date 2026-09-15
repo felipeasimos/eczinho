@@ -165,13 +165,8 @@ pub fn World(comptime options: WorldOptions) type {
 
         pub fn has(self: *const @This(), comptime Component: type, entt: Entity) bool {
             std.debug.assert(self.valid(entt));
-            return switch (comptime Components.getStorageType(Component)) {
-                .Dense => dense: {
-                    const location = self.entity_registry.getEntityLocationConst(entt);
-                    break :dense location.storage.contains(Component, entt, location.dense_index);
-                },
-                .Sparse => self.sparse_sets.getConst(entt.index),
-            };
+            const signature: Components = self.entity_registry.getEntitySignature(entt);
+            return signature.has(Component);
         }
 
         pub fn remove(self: *@This(), comptime Component: type, entt: Entity) !void {

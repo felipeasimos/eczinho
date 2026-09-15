@@ -50,8 +50,13 @@ pub fn EntityRegistry(comptime options: EntityRegistryOptions) type {
             return self.entities_to_locations.items[entt.index].arch;
         }
 
-        pub inline fn getEntitySignature(self: *@This(), entt: Entity) Components {
-            return self.getEntityArchetype(entt).signature;
+        pub inline fn getEntityArchetypeConst(self: *const @This(), entt: Entity) *Archetype {
+            std.debug.assert(self.valid(entt));
+            return self.entities_to_locations.items[entt.index].arch;
+        }
+
+        pub inline fn getEntitySignature(self: *const @This(), entt: Entity) Components {
+            return self.getEntityArchetypeConst(entt).signature;
         }
 
         /// Create a new entity and return it

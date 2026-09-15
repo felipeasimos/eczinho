@@ -40,6 +40,7 @@ const Mass = ecs.CoreBundles.physics2d.Mass;
 const GoalCollision = enum { Left, Right };
 
 const Context = ecs.AppContextBuilder.init()
+    .setDenseStorageConfig(.{ .Tables = .{} })
     .addEvent(GoalCollision)
     .addResource(std.Random)
     .addResource(Score)
@@ -49,6 +50,7 @@ const Context = ecs.AppContextBuilder.init()
     .addBundle(ecs.CoreBundles.WorldDebugServer)
     .build();
 
+const World = Context.World;
 const Commands = Context.Commands;
 const EventReader = Context.EventReader;
 const EventWriter = Context.EventWriter;
@@ -97,18 +99,18 @@ fn spawnGround(commands: Commands) !void {
     const width: f32 = @floatFromInt(rl.getScreenWidth());
     const height: f32 = @floatFromInt(rl.getScreenHeight());
 
-    for (0..10) |i| {
-        const x = width / 4 + (11 * @as(f32, @floatFromInt(i)));
-        _ = commands.spawn()
-            .add(Position{ .x = x, .y = height - 30 })
-            .add(Visible.Visible)
-            .add(Material{ .density = 0.1, .friction = 0.1, .restitution = 0.5 })
-            .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0 })
-            .add(Velocity{ .x = 0, .y = 0, .radians = 0 })
-            .add(Static{})
-            .add(Physics2DBody{})
-            .add(SquareCollider{ .half_size = 10 });
-    }
+    // for (0..10) |i| {
+    const x = width / 4 + (11 * @as(f32, @floatFromInt(0)));
+    _ = commands.spawn()
+        .add(Position{ .x = x, .y = height - 30 })
+        .add(Visible.Visible)
+        .add(Material{ .density = 0.1, .friction = 0.1, .restitution = 0.5 })
+        .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0 })
+        .add(Velocity{ .x = 0, .y = 0, .radians = 0 })
+        .add(Static{})
+        .add(Physics2DBody{})
+        .add(SquareCollider{ .half_size = 10 });
+    // }
 }
 
 fn startRender() void {
@@ -125,7 +127,6 @@ fn renderObjects(q: Query(.{ .q = &.{ Position, physics2d.SquareCollider, Visibl
     while (iter.next()) |data| {
         const pos, const square, const vis = data;
         if (vis == .Hidden) continue;
-        // std.debug.print("printing square at x, y: {}, {}, square side: {}\n", .{ pos.x, pos.y, square.half_size });
         rl.drawRectangleLinesEx(
             .{ .x = pos.x, .y = pos.y, .width = square.half_size * 2, .height = square.half_size * 2 },
             2,
@@ -134,18 +135,18 @@ fn renderObjects(q: Query(.{ .q = &.{ Position, physics2d.SquareCollider, Visibl
     }
 }
 
-fn renderEntityIds(q: Query(.{ .q = &.{ Position, Visible, Entity } })) !void {
+fn renderEntityIds(q: Query(.{ .q = &.{ Position, Visible, Entity } }), world: *const World) !void {
     var iter = q.iter();
     while (iter.next()) |data| {
         const pos, const vis, const entt: Entity = data;
         if (vis == .Hidden) continue;
         const font_size: usize = 15;
         var buf: [1024]u8 = undefined;
-        const str = try std.fmt.bufPrintZ(&buf, "{}", .{entt.toInt()});
-        const text_width: f32 = @floatFromInt(rl.measureText(str, font_size));
+        const location = world.entity_registry.getEntityLocationConst(entt);
+        const str = try std.fmt.bufPrintZ(&buf, "query entt: {}|location entt: {}|location dense index: {}|location storage: {x}|location len: {}", .{ entt.toInt(), location.storage.getConst(Entity, location.dense_index).toInt(), location.dense_index, @intFromPtr(location.storage), location.storage.len() });
         rl.drawText(
             str,
-            @as(i32, @intFromFloat(pos.x - (text_width / 2))),
+            @as(i32, @intFromFloat(pos.x)),
             @as(i32, @intFromFloat(pos.y)),
             font_size,
             rl.Color.red,

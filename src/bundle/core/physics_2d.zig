@@ -25,7 +25,7 @@ pub const Physics2D = Bundle{
 
 pub fn BundleContextConstructor(comptime Entity: type) BundleContext {
     return BundleContext.Builder.init()
-        .addComponents(&.{ Velocity, SquareCollider, RectangleCollider, CircleCollider, ContactEventConstructor(Entity), Physical2DBody, Kinematic, Dynamic, Static, Mass, Material })
+        .addComponents(&.{ Velocity, SquareCollider, RectangleCollider, CircleCollider, Physical2DBody, Kinematic, Dynamic, Static, Mass, Material })
         .addEvents(&.{ContactEventConstructor(Entity)})
         .addResources(&.{*Physics2DEngine})
         .build();

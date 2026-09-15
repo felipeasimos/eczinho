@@ -334,11 +334,9 @@ pub fn TypeHasher(comptime Types: []const type) type {
         }
 
         pub inline fn getIdFromLastName(name: []const u8) ?TypeId {
-            // std.debug.print("name we are looking for: '{}'\n", .{name});
             inline for (Types) |T| {
                 comptime var iter = std.mem.splitBackwardsScalar(u8, getName(T), '.');
                 const component_last_name = comptime iter.next().?;
-                // std.debug.print("searching using: '{}'\n", .{component_last_name});
                 if (std.mem.eql(u8, name, component_last_name)) {
                     return hash(T);
                 }

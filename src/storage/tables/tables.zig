@@ -141,8 +141,8 @@ pub fn TablesFactory(comptime options: TablesOptions) type {
 
             defer _ = self.entities.swapRemove(index);
 
+            if (index == self.entities.items.len - 1) return null;
             const swapped_entt = self.entities.items[self.entities.items.len - 1];
-            if (index == self.entities.items.len - 1) {}
             return .{ swapped_entt.index, index };
         }
         pub inline fn getComponentWithTypeId(self: *@This(), tid: Components.ComponentTypeId, index: usize) []u8 {
