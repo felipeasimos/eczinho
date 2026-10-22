@@ -21,17 +21,17 @@ const QueryTypes = struct {
 /// Entity type is kept at the dense part
 fn divideRequest(comptime options: QueryFactoryOptions) QueryTypes {
     var req: QueryTypes = .{};
-    for (@typeInfo(Request).@"struct".fields) |Field| {
-        for (@field(options.request, Field.name)) |Type| {
+    for (@typeInfo(Request).@"struct".field_names) |field_name| {
+        for (@field(options.request, field_name)) |Type| {
             if (Type == options.Entity) {
-                @field(req.dense, Field.name) = @field(req.dense, Field.name) ++ .{Type};
+                @field(req.dense, field_name) = @field(req.dense, field_name) ++ .{Type};
                 continue;
             }
             const CanonicalType = options.Components.getCanonicalType(Type);
             const config = options.Components.getConfig(CanonicalType);
             switch (config.storage_type) {
-                .Dense => @field(req.dense, Field.name) = @field(req.dense, Field.name) ++ .{Type},
-                .Sparse => @field(req.sparse, Field.name) = @field(req.sparse, Field.name) ++ .{Type},
+                .Dense => @field(req.dense, field_name) = @field(req.dense, field_name) ++ .{Type},
+                .Sparse => @field(req.sparse, field_name) = @field(req.sparse, field_name) ++ .{Type},
             }
         }
     }

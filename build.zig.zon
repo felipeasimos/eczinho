@@ -2,7 +2,7 @@
     .name = .eczinho,
     .version = "0.0.0",
     .fingerprint = 0xdaefa63a9e395e1,
-    .minimum_zig_version = "0.16.0-dev.3066+da78940dd",
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{},
     .paths = .{
         "build.zig",

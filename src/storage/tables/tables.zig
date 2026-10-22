@@ -40,7 +40,7 @@ pub fn TablesFactory(comptime options: TablesOptions) type {
         .applyStorageTypeMask(.Dense)
         .applyOccupiesSpaceMask();
     const ComponentArrays = CreateComponentArraysTupleType(options, dense_components);
-    const ComponentArraysLen = @typeInfo(ComponentArrays).@"struct".fields.len;
+    const ComponentArraysLen = @typeInfo(ComponentArrays).@"struct".field_types.len;
 
     const EmptyArrays = EmptyArrays: {
         // SAFETY: filled immediatly after
@@ -103,7 +103,7 @@ pub fn TablesFactory(comptime options: TablesOptions) type {
         }
         fn GetTableResultType(comptime Component: type) type {
             const index = getTableIndex(Component);
-            return @typeInfo(ComponentArrays).@"struct".fields[index].type;
+            return @typeInfo(ComponentArrays).@"struct".field_types[index];
         }
         inline fn getTable(self: *@This(), comptime Component: type) *GetTableResultType(Component) {
             const index = comptime getTableIndex(Component);

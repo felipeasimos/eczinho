@@ -56,7 +56,7 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
         };
         pub const EmptyMask = EmptyMask: {
             var sig: @This() = .{
-                .bitset = BitSet.initEmpty(),
+                .bitset = .empty,
             };
             for (ComponentTypes) |Type| {
                 if (@sizeOf(Type) == 0) {
@@ -67,7 +67,7 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
         };
         pub const DenseStorageMask = DenseStorageMask: {
             var sig: @This() = .{
-                .bitset = BitSet.initEmpty(),
+                .bitset = .empty,
             };
             for (ComponentTypes) |Type| {
                 if (getConfig(Type).storage_type == .Dense) {
@@ -79,7 +79,7 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
         pub const SparseStorageMask = DenseStorageMask.complement();
         pub const AddedMetadataMask = AddedMetadataMask: {
             var sig: @This() = .{
-                .bitset = BitSet.initEmpty(),
+                .bitset = .empty,
             };
             for (ComponentTypes) |Type| {
                 if (getConfig(Type).track_metadata.added) {
@@ -90,7 +90,7 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
         };
         pub const ChangedMetadataMask = ChangedMetadataMask: {
             var sig: @This() = .{
-                .bitset = BitSet.initEmpty(),
+                .bitset = .empty,
             };
             for (ComponentTypes) |Type| {
                 if (getConfig(Type).track_metadata.changed) {
@@ -104,7 +104,7 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
         };
         pub const RemovedMetadataMask = RemovedMetadataMask: {
             var sig: @This() = .{
-                .bitset = BitSet.initEmpty(),
+                .bitset = .empty,
             };
             for (ComponentTypes) |Type| {
                 if (getConfig(Type).track_metadata.removed) {
@@ -116,24 +116,24 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
 
         pub const DenseOccupiesSpaceComponents: @This() = initFull().applyStorageTypeMask(.Dense).applyOccupiesSpaceMask();
 
-        const BitSet = std.bit_set.StaticBitSet(ComponentTypes.len);
+        const BitSet = std.bit_set.Static(ComponentTypes.len);
         /// this is where archetype signatures are stored. Comptime static maps and arrays
         /// store the info given a tid
         bitset: BitSet,
 
         pub fn initFull() @This() {
             return @This(){
-                .bitset = BitSet.initFull(),
+                .bitset = .full,
             };
         }
         pub fn initEmpty() @This() {
             return @This(){
-                .bitset = BitSet.initEmpty(),
+                .bitset = .empty,
             };
         }
         pub fn init(comptime Types: []const type) @This() {
             const bitset = comptime bitset: {
-                var set = BitSet.initEmpty();
+                var set: BitSet = .empty;
                 for (Types) |Type| {
                     const idx = Hasher.getIndex(Type);
                     set.set(idx);
@@ -210,7 +210,7 @@ pub fn Components(comptime ComponentTypes: []const type, comptime Configs: []con
         }
         /// check if bitset is empty
         pub fn empty(self: @This()) bool {
-            return self.bitset.eql(BitSet.initEmpty());
+            return self.bitset.eql(.empty);
         }
         /// check if bitset is superset of another
         pub fn isSupersetOf(self: @This(), other: @This()) bool {

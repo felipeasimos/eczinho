@@ -26,12 +26,12 @@ fn CreateValueStruct(comptime Vs: []const ValueType) type {
     // SAFETY: populated in the loop below
     var field_types: [Vs.len]type = undefined;
     // SAFETY: populated in the loop below
-    var field_attrs: [Vs.len]std.builtin.Type.StructField.Attributes = undefined;
+    var field_attrs: [Vs.len]std.lang.Type.Struct.FieldAttributes = undefined;
 
     for (Vs, 0..) |V, i| {
         field_names = field_names ++ .{V.name};
         field_types[i] = V.T;
-        field_attrs[i] = std.builtin.Type.StructField.Attributes{};
+        field_attrs[i] = std.lang.Type.Struct.FieldAttributes{};
     }
 
     return @Struct(.auto, null, field_names, &field_types, &field_attrs);
@@ -42,12 +42,12 @@ fn CreateValueArrays(comptime Vs: []const ValueType) type {
     // SAFETY: populated in the following loop
     var field_types: [Vs.len]type = undefined;
     // SAFETY: populated in the following loop
-    var field_attrs: [Vs.len]std.builtin.Type.StructField.Attributes = undefined;
+    var field_attrs: [Vs.len]std.lang.Type.Struct.FieldAttributes = undefined;
 
     for (Vs, 0..) |V, i| {
         field_names = field_names ++ .{V.name};
         field_types[i] = std.ArrayList(V.T);
-        field_attrs[i] = std.builtin.Type.StructField.Attributes{
+        field_attrs[i] = std.lang.Type.Struct.FieldAttributes{
             .default_value_ptr = &std.ArrayList(V.T).empty,
         };
     }

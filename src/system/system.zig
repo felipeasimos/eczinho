@@ -68,10 +68,10 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
         };
         const ArgsTuple = std.meta.ArgsTuple(FuncType);
 
-        const NumEventReaders = numOfMarker(ParamsSlice, event.EventReader);
-        const NumRemovedReaders = numOfMarker(ParamsSlice, removed.Removed);
+        pub const ParamTypesSlice = FuncInfo.param_types;
 
-        pub const ParamsSlice = FuncInfo.params;
+        const NumEventReaders = numOfMarker(ParamTypesSlice, event.EventReader);
+        const NumRemovedReaders = numOfMarker(ParamTypesSlice, removed.Removed);
 
         pub fn initData(alloc: std.mem.Allocator) !SystemData {
             return SystemData.init(alloc, NumEventReaders, NumRemovedReaders);
@@ -107,10 +107,10 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
             return true;
         }
 
-        fn numOfMarker(comptime ParamSlice: []const std.builtin.Type.Fn.Param, comptime M: anytype) usize {
+        fn numOfMarker(comptime ParamTypes: []const ?type, comptime M: anytype) usize {
             comptime var count = 0;
-            inline for (ParamSlice) |param| {
-                if (param.type) |t| {
+            inline for (ParamTypes) |ParamType| {
+                if (ParamType) |t| {
                     if (comptime matchMarker(t, M)) {
                         count += 1;
                     }
@@ -118,10 +118,10 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
             }
             return count;
         }
-        fn numOfType(comptime ParamSlice: []const std.builtin.Type.Fn.Param, comptime T: type) usize {
+        fn numOfType(comptime ParamTypes: []const ?type, comptime T: type) usize {
             comptime var count = 0;
-            inline for (ParamSlice) |param| {
-                if (param.type) |t| {
+            inline for (ParamTypes) |ParamType| {
+                if (ParamType) |t| {
                     if (comptime sameType(t, T)) {
                         count += 1;
                     }
@@ -145,12 +145,13 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
             const InitInfo = @typeInfo(InitFunc).@"fn";
             const InitArgsTuple = std.meta.ArgsTuple(InitFunc);
             const InitReturnType = InitInfo.return_type.?;
-            const InitParams = InitInfo.params;
+            const InitParamTypes = InitInfo.param_types;
 
             // SAFETY: immediatly filled in the following lines
             var args: InitArgsTuple = undefined;
-            inline for (InitParams, 0..) |param, i| {
-                args[i] = switch (comptime param.type.?) {
+            inline for (InitParamTypes, 0..) |ParamType, i| {
+                const InitParamType = ParamType.?;
+                args[i] = switch (comptime InitParamType) {
                     *TypeStore => deps.type_store,
                     *World => deps.world,
                     *EventStore => deps.event_store,
@@ -159,10 +160,10 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
                     *CommandsQueue => try deps.world.createQueue(),
                     ParameterData => ParameterData{
                         .global_index = i,
-                        .type_index = numOfType(InitParams[0..i], param.type.?),
+                        .type_index = numOfType(InitParamTypes[0..i], InitParamType),
                     },
                     else => @compileError("Invalid argument type " ++
-                        @typeName(param.type.?) ++
+                        @typeName(InitParamType) ++
                         " for method 'init' in system requirement " ++
                         @typeName(ArgType)),
                 };
@@ -175,8 +176,8 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
         inline fn getArgs(deps: ArgDependencies) !ArgsTuple {
             // SAFETY: undefined is necessary to fill tuple with custom type
             var args: ArgsTuple = undefined;
-            inline for (ParamsSlice, 0..) |param, i| {
-                const ArgType = param.type.?;
+            inline for (ParamTypesSlice, 0..) |ParamType, i| {
+                const ArgType = ParamType.?;
                 args[i] = switch (comptime ArgType) {
                     types.Tick => deps.world.getTick(),
                     std.mem.Allocator => deps.world.allocator,
@@ -203,8 +204,8 @@ pub fn System(comptime function: anytype, comptime Context: type, comptime stage
             return args;
         }
         inline fn deinitArgs(args: anytype) void {
-            inline for (ParamsSlice, 0..) |Param, i| {
-                const T = Param.type.?;
+            inline for (ParamTypesSlice, 0..) |ParamType, i| {
+                const T = ParamType.?;
                 if (comptime T == std.mem.Allocator) continue;
                 if (comptime T == std.Io) continue;
                 if (comptime T == *const World) continue;

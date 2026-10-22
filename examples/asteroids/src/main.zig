@@ -324,7 +324,7 @@ fn renderRectangles(q: Query(.{ .q = &.{ Position, Rect, Visible } })) void {
 fn renderFPS(delta: Delta) !void {
     const font_size: usize = 30;
     var buf: [1024]u8 = undefined;
-    const str = try std.fmt.bufPrintZ(&buf, "FPS (rl): {}, FPS (delta): {}", .{ rl.getFPS(), 1.0 / delta.delta(f32) });
+    const str = try std.fmt.bufPrintSentinel(&buf, "FPS (rl): {}, FPS (delta): {}", .{ rl.getFPS(), 1.0 / delta.delta(f32) }, 0);
     const screen_width: i32 = rl.getScreenWidth();
     const text_width = rl.measureText(str, font_size);
     rl.drawText(str, @divFloor(screen_width, 2) - @divFloor(text_width, 2), 0, font_size, rl.Color.white);
@@ -335,7 +335,7 @@ fn renderScore(score: Resource(Score)) !void {
     const player_score = score.player;
     const font_size: usize = 100;
     var buf: [1024]u8 = undefined;
-    const str = try std.fmt.bufPrintZ(&buf, "{} | {}", .{ enemy_score, player_score });
+    const str = try std.fmt.bufPrintSentinel(&buf, "{} | {}", .{ enemy_score, player_score }, 0);
     const screen_width: i32 = rl.getScreenWidth();
     const screen_height: i32 = rl.getScreenHeight();
     const text_width = rl.measureText(str, font_size);

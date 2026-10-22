@@ -145,7 +145,7 @@ fn renderEntityIds(q: Query(.{ .q = &.{ Position, Visible, Entity } }), world: *
         const font_size: usize = 15;
         var buf: [1024]u8 = undefined;
         const location = world.entity_registry.getEntityLocationConst(entt);
-        const str = try std.fmt.bufPrintZ(&buf, "entt: {}", .{location.storage.getConst(Entity, location.dense_index).toInt()});
+        const str = try std.fmt.bufPrintSentinel(&buf, "entt: {}", .{location.storage.getConst(Entity, location.dense_index).toInt()}, 0);
         rl.drawText(
             str,
             @as(i32, @intFromFloat(pos.x)),
@@ -159,7 +159,7 @@ fn renderEntityIds(q: Query(.{ .q = &.{ Position, Visible, Entity } }), world: *
 fn renderFPS(delta: Delta) !void {
     const font_size: usize = 30;
     var buf: [1024]u8 = undefined;
-    const str = try std.fmt.bufPrintZ(&buf, "FPS (rl): {}, FPS (delta): {}", .{ rl.getFPS(), 1.0 / delta.delta(f32) });
+    const str = try std.fmt.bufPrintSentinel(&buf, "FPS (rl): {}, FPS (delta): {}", .{ rl.getFPS(), 1.0 / delta.delta(f32) }, 0);
     const screen_width: i32 = rl.getScreenWidth();
     const text_width = rl.measureText(str, font_size);
     rl.drawText(str, @divFloor(screen_width, 2) - @divFloor(text_width, 2), 0, font_size, rl.Color.white);

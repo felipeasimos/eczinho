@@ -19,6 +19,9 @@ fn checkForNameCollision(comptime Types: []const type) void {
 }
 
 fn initTypeId(comptime Types: []const type) type {
+    if (Types.len == 0) {
+        return @Enum(noreturn, .exhaustive, &.{}, &.{});
+    }
     checkForNameCollision(Types);
     var field_names: [Types.len][]const u8 = undefined;
     var field_attributes: [Types.len]TypeIdInt = undefined;
@@ -55,11 +58,12 @@ pub fn TypeHasher(comptime Types: []const type) type {
         pub const Union = Union: {
             var field_names: [Len][]const u8 = undefined;
             var field_types: [Len]type = undefined;
-            var field_attributes: [Len]std.builtin.Type.UnionField.Attributes = undefined;
+
+            var field_attributes: [Len]std.lang.Type.Union.FieldAttributes = undefined;
             for (Types, 0..) |Type, i| {
                 field_names[i] = @typeName(Type);
                 field_types[i] = Type;
-                field_attributes[i] = std.builtin.Type.UnionField.Attributes{
+                field_attributes[i] = std.lang.Type.Union.FieldAttributes{
                     .@"align" = @alignOf(Type),
                 };
             }
@@ -173,14 +177,14 @@ pub fn TypeHasher(comptime Types: []const type) type {
                     if (!isRegisteredType(p.child)) {
                         @compileError("Pointer doesn't point to a registered type");
                     }
-                    return if (p.is_const) .PointerConst else .PointerMut;
+                    return if (p.attrs.@"const") .PointerConst else .PointerMut;
                 },
                 .optional => |o| switch (@typeInfo(o.child)) {
                     .pointer => |p| {
                         if (!isRegisteredType(p.child)) {
                             @compileError("Child of optional pointer (" ++ @typeName(T) ++ ") is not a registered type");
                         }
-                        return if (p.is_const) .OptionalPointerConst else .OptionalPointerMut;
+                        return if (p.attrs.@"const") .OptionalPointerConst else .OptionalPointerMut;
                     },
                     else => {
                         if (!isRegisteredType(o.child)) {
@@ -242,7 +246,7 @@ pub fn TypeHasher(comptime Types: []const type) type {
                     if (!isRegisteredType(p.child)) {
                         return null;
                     }
-                    return if (p.is_const)
+                    return if (p.attrs.@"const")
                         .{ .access = .PointerConst, .root = p.child }
                     else
                         .{ .access = .PointerMut, .root = p.child };
@@ -252,7 +256,7 @@ pub fn TypeHasher(comptime Types: []const type) type {
                         if (!isRegisteredType(p.child)) {
                             return null;
                         }
-                        return if (p.is_const)
+                        return if (p.attrs.@"const")
                             .{ .access = .OptionalPointerConst, .root = p.child }
                         else
                             .{ .access = .OptionalPointerMut, .root = p.child };
@@ -321,7 +325,7 @@ pub fn TypeHasher(comptime Types: []const type) type {
         }
 
         pub inline fn getIdFromIndex(index: usize) TypeId {
-            return @as(TypeId, @enumFromInt(index));
+            return @as(TypeId, @fromBackingInt(@intCast(index)));
         }
 
         pub inline fn getIdFromName(name: []const u8) ?TypeId {

@@ -10,12 +10,10 @@ const AccessType = struct {
 };
 
 fn generateComponentMatrix(systems: []const type, Components: type) [Components.Len][systems.len]AccessType {
-    var matrix: [Components.Len][systems.len]AccessType = .{.{AccessType{ .read = false, .write = false }} **
-        systems.len} **
-        Components.Len;
+    var matrix: [Components.Len][systems.len]AccessType = @splat(@splat(AccessType{ .read = false, .write = false }));
     for (systems, 0..) |sys, system_index| {
-        for (sys.ParamsSlice) |ParamType| {
-            const param_type = ParamType.type.?;
+        for (sys.ParamTypesSlice) |ParamType| {
+            const param_type = ParamType.?;
             if (query.isQuery(param_type)) {
                 const component_accesses = param_type.request.q;
                 inner: for (component_accesses) |component_access| {
@@ -40,12 +38,10 @@ fn generateComponentMatrix(systems: []const type, Components: type) [Components.
 }
 
 fn generateResourceMatrix(systems: []const type, Resources: type) [Resources.Len][systems.len]AccessType {
-    var matrix: [Resources.Len][systems.len]AccessType = .{.{AccessType{ .read = false, .write = false }} **
-        systems.len} **
-        Resources.Len;
+    var matrix: [Resources.Len][systems.len]AccessType = @splat(@splat(AccessType{ .read = false, .write = false }));
     for (systems, 0..) |sys, system_index| {
-        for (sys.ParamsSlice) |ParamType| {
-            const T = ParamType.type.?;
+        for (sys.ParamTypesSlice) |ParamType| {
+            const T = ParamType.?;
             if (Resources.isResource(T)) {
                 const Resource = Resources.getCanonicalType(T);
                 const resource_index = Resources.getIndex(Resource);
@@ -65,12 +61,10 @@ fn generateResourceMatrix(systems: []const type, Resources: type) [Resources.Len
 }
 
 fn generateEventMatrix(systems: []const type, Events: type) [Events.Len][systems.len]AccessType {
-    var matrix: [Events.Len][systems.len]AccessType = .{.{AccessType{ .read = false, .write = false }} **
-        systems.len} **
-        Events.Len;
+    var matrix: [Events.Len][systems.len]AccessType = @splat(@splat(AccessType{ .read = false, .write = false }));
     for (systems, 0..) |sys, system_index| {
-        for (sys.ParamsSlice) |ParamType| {
-            const T = ParamType.type.?;
+        for (sys.ParamTypesSlice) |ParamType| {
+            const T = ParamType.?;
             if (event.isEventReader(T) or event.isEventWriter(T)) {
                 const Event = T.T;
                 const event_index = Events.getIndex(Event);
@@ -97,9 +91,7 @@ fn getSystemIndex(comptime systems: []const type, sys: type) ?usize {
 /// lower triangle matrix with dependencies
 /// [i][j] = true -> i depends on j
 fn generateDependencyMatrix(systems: []const type, constraints: []const constraint.Constraint) [systems.len][systems.len]bool {
-    var matrix: [systems.len][systems.len]bool = .{.{false} **
-        systems.len} **
-        systems.len;
+    var matrix: [systems.len][systems.len]bool = @splat(@splat(false));
     for (constraints) |constr| {
         switch (constr) {
             .system => |sys_constr| switch (sys_constr.constraint) {
@@ -150,7 +142,7 @@ fn SystemsSubSlice(comptime systems: []const type, comptime system_indices: []co
 
 fn getIndegree(dependency_matrix: anytype) [@typeInfo(@TypeOf(dependency_matrix)).array.len]usize {
     const side = @typeInfo(@TypeOf(dependency_matrix)).array.len;
-    var indegree: [side]usize = .{0} ** side;
+    var indegree: [side]usize = @splat(0);
     // 1. compute indegree of every node
     for (0..side) |i| {
         for (0..side) |j| {
@@ -216,7 +208,7 @@ fn GenerateParallelGroups(
     systems: []const type,
     num_threads: usize,
 ) []const type {
-    var visited: [systems.len]bool = .{false} ** systems.len;
+    var visited: [systems.len]bool = @splat(false);
     var current_parallel_group_idx = 0;
     var parallel_groups: []const type = &.{};
 

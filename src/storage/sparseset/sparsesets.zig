@@ -68,7 +68,7 @@ pub fn SparseSets(comptime options: SparseSetsOptions) type {
         }
         pub fn GetSparseSetResultType(comptime Component: type) type {
             const index = getSparseSetIndex(Component);
-            return @typeInfo(ComponentArrays).@"struct".fields[index].type;
+            return @typeInfo(ComponentArrays).@"struct".field_types[index];
         }
         fn getSparseSet(self: *@This(), comptime Component: type) *GetSparseSetResultType(Component) {
             const index = comptime getSparseSetIndex(Component);

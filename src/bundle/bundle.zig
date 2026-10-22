@@ -70,21 +70,21 @@ pub const Bundle = struct {
                     else => @compileError("Declaration order in bundle is invalid"),
                 }
             }
-            fn getDeclarationType(self: @This(), decl: std.builtin.Type.Declaration) type {
+            fn getDeclarationType(self: @This(), decl_name: [:0]const u8) type {
                 const StructType = self.bundle.SystemsConstructor(Context);
-                return @TypeOf(@field(StructType, decl.name));
+                return @TypeOf(@field(StructType, decl_name));
             }
             pub fn next(self: *@This()) ?struct { []const u8, []const u8 } {
-                const Declarations = @typeInfo(self.bundle.SystemsConstructor(Context)).@"struct".decls;
+                const Declarations = @typeInfo(self.bundle.SystemsConstructor(Context)).@"struct".decl_names;
                 if (self.index >= Declarations.len) return null;
-                const stage_label_decl = Declarations[self.index];
-                const system_decl = Declarations[self.index + 1];
-                checkIfStageLabel(self.getDeclarationType(stage_label_decl));
-                checkIfSystem(self.getDeclarationType(system_decl));
+                const stage_label_decl_name = Declarations[self.index];
+                const system_decl_name = Declarations[self.index + 1];
+                checkIfStageLabel(self.getDeclarationType(stage_label_decl_name));
+                checkIfSystem(self.getDeclarationType(system_decl_name));
                 self.index += 2;
                 return .{
-                    stage_label_decl.name,
-                    system_decl.name,
+                    stage_label_decl_name,
+                    system_decl_name,
                 };
             }
         };

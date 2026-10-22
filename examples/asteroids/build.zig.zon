@@ -2,18 +2,22 @@
     .name = .pong,
     .version = "0.0.0",
     .fingerprint = 0x2158414f02feb865, // Changing this has security and trust implications.
-    .minimum_zig_version = "0.15.2",
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .eczinho = .{
             .path = "../..",
         },
         .raylib_zig = .{
-            .url = "https://github.com/felipeasimos/raylib-zig/archive/83ba0c439794ee908ec4f6c4c99d41310d19eb90.tar.gz",
-            .hash = "raylib_zig-5.6.0-dev-KE8REP9NBQDbChyfk0OAcjT024NyJWe81JvaAZ7Acpfy",
+            .url = "git+https://github.com/raylib-zig/raylib-zig.git#28bbe30112f605da918db00eff53a75ce1aa9180",
+            .hash = "raylib_zig-6.2.0-KE8RELGmBQDX1v1DqBN57pNxJ-b-MIa1S-M7NXT9Eplr",
         },
         .tracy = .{
-            .url = "git+https://codeberg.org/Games-by-Mason/tracy_zig.git#80076ca9d13b3f30c0713cc190c7f2b0c843ca7b",
-            .hash = "tracy-0.0.0-R7l8Bc1KAQCku_dIjU3jVW4kqLcJQrYrNHXrKCSwJx1x",
+            .url = "git+https://codeberg.org/Games-by-Mason/tracy_zig.git#3e25098766718ed4d52ee1728001a79fac7928d2",
+            .hash = "tracy-1.1.0+0.13.1-R7l8BXtBAQD1B0hvlnUR4FQEld13nFAuNvB2FkdkZAt1",
+        },
+        .tracy_options = .{
+            .url = "git+https://codeberg.org/Games-by-Mason/tracy_options#9cdddf9e6ff175f3975307b6a834a3697316bf1d",
+            .hash = "tracy_options-1.0.0+0.13.1-dtgOxE0eAACGuEeQfCFv0wTQZWTUVH5V1AUWWrA55qqg",
         },
     },
     .paths = .{

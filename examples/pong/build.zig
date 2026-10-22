@@ -15,11 +15,6 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const tracy_enabled = b.option(
-        bool,
-        "tracy",
-        "Build with Tracy support.",
-    ) orelse false;
     const git_commit_hash = getGitHash(b) catch "unknown git hash";
 
     const options = b.addOptions();
@@ -55,15 +50,11 @@ pub fn build(b: *std.Build) void {
     exe_mod.addOptions("options", options);
     exe_mod.linkLibrary(raylib_artifact);
 
-    // Pick an implementation based on the build flags.
-    // Don't build both, we don't want to link with Tracy at all unless we intend to enable it.
-    if (tracy_enabled) {
-        // The user asked to enable Tracy, use the real implementation
-        exe_mod.addImport("tracy_impl", tracy.module("tracy_impl_enabled"));
-    } else {
-        // The user asked to disable Tracy, use the dummy implementation
-        exe_mod.addImport("tracy_impl", tracy.module("tracy_impl_disabled"));
-    }
+    const tracy_options = @import("tracy_options").standard(b, .{
+        .target = target,
+        .optimize = optimize,
+    });
+    exe_mod.addImport("tracy_options", tracy_options);
     const exe = b.addExecutable(.{
         .name = "pong",
         .root_module = exe_mod,
@@ -79,9 +70,7 @@ pub fn build(b: *std.Build) void {
 
     run_cmd.step.dependOn(b.getInstallStep());
 
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const exe_tests = b.addTest(.{
         .root_module = exe.root_module,

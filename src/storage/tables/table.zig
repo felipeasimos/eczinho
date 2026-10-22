@@ -9,13 +9,13 @@ pub const TableOptions = struct {
 fn CreateTableData(comptime options: TableOptions) type {
     var field_names: []const []const u8 = &.{};
     var field_types: []const type = &.{};
-    var field_attrs: []const std.builtin.Type.StructField.Attributes = &.{};
+    var field_attrs: []const std.lang.Type.Struct.FieldAttributes = &.{};
 
     if (@sizeOf(options.Component) != 0) {
         field_names = field_names ++ .{"data"};
         field_types = field_types ++ .{std.ArrayList(options.Component)};
         field_attrs = field_attrs ++ .{
-            std.builtin.Type.StructField.Attributes{
+            std.lang.Type.Struct.FieldAttributes{
                 .default_value_ptr = &std.ArrayList(options.Component).empty,
             },
         };
@@ -25,7 +25,7 @@ fn CreateTableData(comptime options: TableOptions) type {
         field_names = field_names ++ .{"added"};
         field_types = field_types ++ .{std.ArrayList(types.Tick)};
         field_attrs = field_attrs ++ .{
-            std.builtin.Type.StructField.Attributes{
+            std.lang.Type.Struct.FieldAttributes{
                 .default_value_ptr = &std.ArrayList(types.Tick).empty,
             },
         };
@@ -35,7 +35,7 @@ fn CreateTableData(comptime options: TableOptions) type {
         field_names = field_names ++ .{"changed"};
         field_types = field_types ++ .{std.ArrayList(types.Tick)};
         field_attrs = field_attrs ++ .{
-            std.builtin.Type.StructField.Attributes{
+            std.lang.Type.Struct.FieldAttributes{
                 .default_value_ptr = &std.ArrayList(types.Tick).empty,
             },
         };

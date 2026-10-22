@@ -10,13 +10,13 @@ pub const EntityOptions = struct {
 
 pub fn EntityTypeFactory(comptime options: EntityOptions) type {
     const total_bits = options.index_bits + options.version_bits;
-    const EntityBackingInt = std.meta.Int(.unsigned, total_bits);
+    const EntityBackingInt = @Int(.unsigned, total_bits);
 
     return packed struct(EntityBackingInt) {
         pub const Marker = EntityTypeFactory;
         pub const Int = EntityBackingInt;
-        pub const Index = std.meta.Int(.unsigned, options.index_bits);
-        pub const Version = std.meta.Int(.unsigned, options.version_bits);
+        pub const Index = @Int(.unsigned, options.index_bits);
+        pub const Version = @Int(.unsigned, options.version_bits);
 
         pub const entity_mask: Index = std.math.maxInt(Index);
         pub const version_mask: EntityBackingInt = std.math.maxInt(Version) << options.index_bits;
