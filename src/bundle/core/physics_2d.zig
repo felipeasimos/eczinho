@@ -24,9 +24,9 @@ pub const Physics2D = Bundle{
 };
 
 pub fn BundleContextConstructor(comptime Entity: type) BundleContext {
+    const Physics2DEngine = Physics2DEngineConstructor(Entity);
     return BundleContext.Builder.init()
-        .addComponents(&.{ Velocity, SquareCollider, RectangleCollider, CircleCollider, Physical2DBody, Kinematic, Dynamic, Static, Mass, Material })
-        .addEvents(&.{ContactEventConstructor(Entity)})
+        .addComponents(&.{ Velocity, SquareCollider, Physical2DBody, Kinematic, Dynamic, Static, Mass, Material, Force })
         .addResources(&.{*Physics2DEngine})
         .build();
 }
@@ -35,9 +35,10 @@ pub fn BundleSystems(comptime AppContext: type) type {
     const Query = AppContext.Query;
     const Resource = AppContext.Resource;
     const Entity = AppContext.Entity;
-    const EventWriter = AppContext.EventWriter;
-    const EventReader = AppContext.EventReader;
-    const ContactEvent = ContactEventConstructor(Entity);
+    // const EventWriter = AppContext.EventWriter;
+    // const EventReader = AppContext.EventReader;
+    const ContactEvent = ContactConstructor(Entity);
+    const Physics2DEngine = Physics2DEngineConstructor(Entity);
 
     const SLOP: comptime_float = 0.01;
     const PERCENTAGE: comptime_float = 0.8;
@@ -45,18 +46,20 @@ pub fn BundleSystems(comptime AppContext: type) type {
 
     return struct {
         pub const integrateLabel: StageLabel = .FixedUpdate;
-        pub fn integrate(q: Query(.{ .q = &.{ *transform.Position, *Velocity }, .with = &.{Physical2DBody}, .without = &.{Static} }), engine: Resource(*Physics2DEngine), dt: Delta) !void {
+        pub fn integrate(q: Query(.{ .q = &.{ *transform.Position, *Velocity, *Force, Mass }, .with = &.{Physical2DBody}, .without = &.{Static} }), engine: Resource(*Physics2DEngine), dt: Delta) !void {
             var iter = q.iter();
             while (iter.next()) |tuple| {
-                const pos_mut, const vel_mut = tuple;
+                const pos_mut, const vel_mut, const force_mut, const mass = tuple;
                 const pos_ptr = pos_mut.getPtr();
                 const vel_ptr = vel_mut.getPtr();
-                try engine.integrate(pos_ptr, vel_ptr, dt);
+                const force_ptr = force_mut.getPtr();
+                try engine.integrateVelocity(vel_ptr, force_ptr, mass, dt);
+                try engine.integratePosition(pos_ptr, vel_ptr.*, dt);
             }
         }
 
-        pub const detectPotentialCollisionsLabel: StageLabel = .FixedUpdate;
-        pub fn detectPotentialCollisions(a: Query(.{ .q = &.{ transform.Position, SquareCollider, Entity }, .with = &.{ Physical2DBody, Mass, Material } }), b: Query(.{ .q = &.{ transform.Position, SquareCollider, Entity }, .with = &.{ Physical2DBody, Mass, Material } }), contact_event_writer: EventWriter(ContactEvent)) !void {
+        pub const collisionDetectionBroadPhaseLabel: StageLabel = .FixedUpdate;
+        pub fn collisionDetectionBroadPhase(a: Query(.{ .q = &.{ transform.Position, SquareCollider, Entity }, .with = &.{ Physical2DBody, Mass, Material } }), b: Query(.{ .q = &.{ transform.Position, SquareCollider, Entity }, .with = &.{ Physical2DBody, Mass, Material } }), engine: Resource(*Physics2DEngine), allocator: std.mem.Allocator) !void {
             var iter_a = a.iter();
             while (iter_a.next()) |tuple_a| {
                 var iter_b = b.iter();
@@ -83,14 +86,14 @@ pub fn BundleSystems(comptime AppContext: type) type {
                             contact.penetration = overlap_y;
                             contact.normal.y = if (center_delta.y >= 0) 1.0 else -1.0;
                         }
-                        contact_event_writer.write(contact);
+                        try engine.writeContact(allocator, contact);
                     }
                 }
             }
         }
         pub const applyDisplacementLabel: StageLabel = .FixedUpdate;
-        pub fn applyDisplacement(contact_reader: EventReader(ContactEvent), q: Query(.{ .q = &.{ *transform.Position, *Velocity, Mass, Material } })) !void {
-            while (contact_reader.readOne()) |contact| {
+        pub fn applyDisplacement(q: Query(.{ .q = &.{ *transform.Position, *Velocity, Mass, Material } }), engine: Resource(*Physics2DEngine)) !void {
+            for (engine.contacts.items) |contact| {
                 const tuple_a = q.get(contact.entt_a);
                 const tuple_b = q.get(contact.entt_b);
 
@@ -144,18 +147,14 @@ pub const Normal = struct {
     y: f32,
 };
 pub const Force = struct {
-    x: f32,
-    y: f32,
+    x: f32 = 0,
+    y: f32 = 0,
     // angular force
-    radians: f32,
+    radians: f32 = 0,
 };
 pub const Mass = struct {
     inverse_mass: f32,
     inverse_inertia: f32,
-};
-/// with center at Position
-pub const CircleCollider = struct {
-    radians: f32,
 };
 /// with center at Position
 pub const SquareCollider = struct {
@@ -169,11 +168,6 @@ pub const SquareCollider = struct {
             .max_y = pos.y + self.half_size,
         };
     }
-};
-/// with center at Position
-pub const RectangleCollider = struct {
-    half_height: f32,
-    half_width: f32,
 };
 pub const Material = struct {
     friction: f32,
@@ -192,15 +186,6 @@ pub const Dynamic = struct {};
 /// doesn't move
 pub const Static = struct {};
 
-pub fn ContactEventConstructor(comptime Entity: type) type {
-    return struct {
-        entt_a: Entity,
-        entt_b: Entity,
-        normal: Normal,
-        penetration: f32,
-    };
-}
-
 pub const AABB = struct {
     min_x: f32,
     min_y: f32,
@@ -218,17 +203,38 @@ pub const CollisionMask = struct {
     mask: u32,
 };
 
-pub const Physics2DEngine = struct {
-    gravity: f32,
-    pub fn init(gravity: f32) @This() {
-        return .{ .gravity = gravity };
-    }
-    pub fn integrate(self: *@This(), pos_ptr: *transform.Position, vel_ptr: *Velocity, dt: Delta) !void {
-        vel_ptr.*.y += self.gravity * dt.delta(f32);
-        pos_ptr.*.x += vel_ptr.*.x * dt.delta(f32);
-        pos_ptr.*.y += vel_ptr.*.y * dt.delta(f32);
-    }
-};
+pub fn ContactConstructor(comptime Entity: type) type {
+    return struct {
+        entt_a: Entity,
+        entt_b: Entity,
+        normal: Normal,
+        penetration: f32,
+    };
+}
+
+pub fn Physics2DEngineConstructor(comptime Entity: type) type {
+    const Contact = ContactConstructor(Entity);
+    return struct {
+        gravity: f32,
+        contacts: std.ArrayList(Contact) = .empty,
+        pub fn init(gravity: f32) @This() {
+            return .{ .gravity = gravity };
+        }
+        pub fn integrateVelocity(self: *@This(), vel_ptr: *Velocity, final_force: *Force, mass: Mass, dt: Delta) !void {
+            vel_ptr.*.x += (final_force.*.x * mass.inverse_mass) * dt.delta(f32);
+            vel_ptr.*.y += ((final_force.*.y * mass.inverse_mass) + self.gravity) * dt.delta(f32);
+            final_force.* = vec2Zero(Force);
+        }
+        pub fn integratePosition(self: *@This(), pos_ptr: *transform.Position, vel: Velocity, dt: Delta) !void {
+            _ = self;
+            pos_ptr.*.x += vel.x * dt.delta(f32);
+            pos_ptr.*.y += vel.y * dt.delta(f32);
+        }
+        pub fn writeContact(self: *@This(), allocator: std.mem.Allocator, contact: Contact) !void {
+            try self.contacts.append(allocator, contact);
+        }
+    };
+}
 
 fn vec2Add(a: anytype, b: anytype) @TypeOf(a) {
     var new = a;

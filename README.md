@@ -8,7 +8,6 @@ Eczinho is a little hybrid ECS built in pure Zig with a bevy-flavored API.
     * optional metadata tracking (Added/Changed/Remove) for queries. Only pay for what you use!
     * multiple storage options: sparse sets, tables and chunks!
 
-
 ## Running examples
 
 ```zig
@@ -16,15 +15,15 @@ Eczinho is a little hybrid ECS built in pure Zig with a bevy-flavored API.
 zig build --build-file examples/pong/build.zig
 ```
 
-## Implementation goals/details
+## Implementation goals
 
 - [x] closed-universe component design
    * all components are known at comptime for the final app
 - [x] bundling!
    * Even though the component universe is closed, bundling is possible by merging bundle's universes and defining them through functions for dependency injection of the final app context
-- [x] all events are simulation events
-   * they live until one FixedUpdate step is executed
-   * live by one frame if no FixedUpdate system exists
+- [ ] simulation and ephemeral events
+   - [x] simulation events: they live until one FixedUpdate step is executed. live by one frame if no FixedUpdate system exists
+   - [ ] ephemeral events: lifetime of one frame
 - [ ] optional per-archetype dense storage strategy (Chunking or Table) (bevy currently doesn't have!)
    * will use runtime interfaces for dense storage structs (another level of indirection)
    * define specific dense signatures that should use an specific strategy
@@ -108,4 +107,4 @@ Like EnTT. Great for components that are removed / added with high frequency.
 
 > A good architect maximizes the number of decisions not made. _Clean Architecture, Robert C. Martin_
 
-I just had to add this quote somewhere in the README. When developing something focused on performance, indirections are something to always look out for. Zig allows this codebase to abstract so much without dealing with runtime overhead because of it. `fn NewType(comptime options: anytype) type` may be the enemy of LSP support in the user-facing API, but it is really feels worth it.
+I just had to add this quote somewhere in the README. When developing something focused on performance, indirections are something to always look out for. Zig allows this codebase to abstract so much without dealing with runtime overhead because of it. `fn NewType(comptime options: anytype) type` may be the enemy of LSP support in the user-facing API, but it really feels worth it.

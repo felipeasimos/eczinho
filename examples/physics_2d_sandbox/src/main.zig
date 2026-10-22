@@ -26,6 +26,7 @@ const SCREEN_HEIGHT = 400;
 // components
 const Position = ecs.CoreBundles.transform2d.Position;
 const Velocity = ecs.CoreBundles.physics2d.Velocity;
+const Force = ecs.CoreBundles.physics2d.Force;
 const Visible = ecs.CoreBundles.visibility.Visible;
 const AngularVelocity = struct {};
 const Score = struct { player: u32 = 0, enemy: u32 = 0 };
@@ -77,6 +78,7 @@ fn spawnSquareOnClick(commands: Commands) !void {
         .add(Dynamic{})
         .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0.1 })
         .add(Physics2DBody{})
+        .add(Force{})
         .add(Material{ .density = 0.1, .friction = 0.1, .restitution = 1 })
         .add(SquareCollider{ .half_size = 10 });
 }
@@ -143,7 +145,7 @@ fn renderEntityIds(q: Query(.{ .q = &.{ Position, Visible, Entity } }), world: *
         const font_size: usize = 15;
         var buf: [1024]u8 = undefined;
         const location = world.entity_registry.getEntityLocationConst(entt);
-        const str = try std.fmt.bufPrintZ(&buf, "query entt: {}|location entt: {}|location dense index: {}|location storage: {x}|location len: {}", .{ entt.toInt(), location.storage.getConst(Entity, location.dense_index).toInt(), location.dense_index, @intFromPtr(location.storage), location.storage.len() });
+        const str = try std.fmt.bufPrintZ(&buf, "entt: {}", .{location.storage.getConst(Entity, location.dense_index).toInt()});
         rl.drawText(
             str,
             @as(i32, @intFromFloat(pos.x)),
@@ -224,7 +226,7 @@ pub fn main(init: std.process.Init) !void {
         io.random(std.mem.asBytes(&seed));
         break :blk seed;
     });
-    var engine = ecs.CoreBundles.physics2d.Physics2DEngine.init(50);
+    var engine = ecs.CoreBundles.physics2d.Physics2DEngineConstructor(Entity).init(50);
     var debug_server: world_debug_server.DebugServer = .init;
     app.insertResource(&debug_server);
     app.insertResource(&engine);
