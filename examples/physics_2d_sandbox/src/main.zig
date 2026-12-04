@@ -32,8 +32,7 @@ const AngularVelocity = struct {};
 const Score = struct { player: u32 = 0, enemy: u32 = 0 };
 const Static = ecs.CoreBundles.physics2d.Static;
 const Dynamic = ecs.CoreBundles.physics2d.Dynamic;
-const Physics2DBody = ecs.CoreBundles.physics2d.Physical2DBody;
-const SquareCollider = ecs.CoreBundles.physics2d.SquareCollider;
+const Square = ecs.CoreBundles.physics2d.Square;
 const Material = ecs.CoreBundles.physics2d.Material;
 const Mass = ecs.CoreBundles.physics2d.Mass;
 
@@ -77,10 +76,9 @@ fn spawnSquareOnClick(commands: Commands) !void {
         .add(Visible.Visible)
         .add(Dynamic{})
         .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0.1 })
-        .add(Physics2DBody{})
         .add(Force{})
         .add(Material{ .density = 0.1, .friction = 0.1, .restitution = 1 })
-        .add(SquareCollider{ .half_size = 10 });
+        .add(Square{ .half_size = 10 });
 }
 
 fn spawnSquare(commands: Commands) !void {
@@ -93,9 +91,8 @@ fn spawnSquare(commands: Commands) !void {
         .add(Visible.Visible)
         .add(Dynamic{})
         .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0.1 })
-        .add(Physics2DBody{})
         .add(Material{ .density = 0.1, .friction = 0.1, .restitution = 1 })
-        .add(SquareCollider{ .half_size = 10 });
+        .add(Square{ .half_size = 10 });
 }
 fn spawnGround(commands: Commands) !void {
     const width: f32 = @floatFromInt(rl.getScreenWidth());
@@ -110,8 +107,7 @@ fn spawnGround(commands: Commands) !void {
         .add(Mass{ .inverse_inertia = 0.1, .inverse_mass = 0 })
         .add(Velocity{ .x = 0, .y = 0, .radians = 0 })
         .add(Static{})
-        .add(Physics2DBody{})
-        .add(SquareCollider{ .half_size = 10 });
+        .add(Square{ .half_size = 10 });
     // }
 }
 
@@ -124,7 +120,7 @@ fn endRender() void {
     rl.endDrawing();
 }
 
-fn renderObjects(q: Query(.{ .q = &.{ Position, physics2d.SquareCollider, Visible } })) void {
+fn renderObjects(q: Query(.{ .q = &.{ Position, physics2d.Square, Visible } })) void {
     var iter = q.iter();
     while (iter.next()) |data| {
         const pos, const square, const vis = data;
@@ -226,7 +222,7 @@ pub fn main(init: std.process.Init) !void {
         io.random(std.mem.asBytes(&seed));
         break :blk seed;
     });
-    var engine = ecs.CoreBundles.physics2d.Physics2DEngineConstructor(Entity).init(50);
+    var engine = ecs.CoreBundles.physics2d.Physics2DEngineConstructor(Entity).init();
     var debug_server: world_debug_server.DebugServer = .init;
     app.insertResource(&debug_server);
     app.insertResource(&engine);

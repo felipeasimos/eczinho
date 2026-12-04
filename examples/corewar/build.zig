@@ -56,7 +56,7 @@ pub fn build(b: *std.Build) void {
     });
     exe_mod.addImport("tracy_options", tracy_options);
     const exe = b.addExecutable(.{
-        .name = "asteroids",
+        .name = "corewar",
         .root_module = exe_mod,
         .use_llvm = true,
     });

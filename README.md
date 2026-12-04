@@ -3,10 +3,11 @@
 Eczinho is a little hybrid ECS built in pure Zig with a bevy-flavored API.
 
 * Features:
-    * minimal runtime overhead, thanks to zig's comptime
-    * closed-universe component set, without getting in the way of creating and using bundles
+    * minimal runtime overhead, thanks to zig's comptime.
+    * closed-universe component set, without getting in the way of creating and using bundles.
     * optional metadata tracking (Added/Changed/Remove) for queries. Only pay for what you use!
-    * multiple storage options: sparse sets, tables and chunks!
+    * choose a different storage option per component: sparse sets or dense storage (tables or chunks)!
+    * adding/removing sparse components doesn't affect dense component! Only pay for what you move!
 
 ## Running examples
 

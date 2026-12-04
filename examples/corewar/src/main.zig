@@ -20,15 +20,24 @@ pub const tracy_options: tracy.Options = .{
 
 const SCREEN_WIDTH = 800;
 const SCREEN_HEIGHT = 400;
+const PADDLE_WIDTH = 50;
+const PADDLE_HEIGHT = 200;
+const BALL_SIDE = 10;
+const BALL_MAX_SPEED = 300;
+const BALL_MIN_SPEED = 200;
+const PADDLE_SPEED = 120;
 
 // components
-const Position = ecs.CoreBundles.transform.Position;
+const Position = ecs.CoreBundles.transform2d.Position;
 const Visible = ecs.CoreBundles.visibility.Visible;
-const LinearVelocity = struct {
+const Velocity = struct {
     x: f32,
     y: f32,
 };
-const AngularVelocity = struct {};
+const Rect = struct {
+    width: f32,
+    height: f32,
+};
 const Player = struct {};
 const Paddle = struct {};
 const Enemy = struct {};
